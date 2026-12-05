@@ -1,0 +1,383 @@
+<p align="center">
+  <img src="docs/logo.png" width="96" alt="Ícone do RemoteScope">
+</p>
+
+<h1 align="center">RemoteScope</h1>
+
+<p align="center">
+  <b>Acesso remoto para Linux: RDP, VNC e SSH em abas, numa só janela.</b><br>
+  Conexões salvas, status em tempo real, túnel SSH, arquivos por SFTP, Wake-on-LAN e senhas no chaveiro do sistema.
+</p>
+
+<p align="center">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.1-47bfff">
+  <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
+  <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
+  <img alt="Pacote" src="https://img.shields.io/badge/pacote-AppImage-a4d007">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/conexoes.png" alt="Tela principal do RemoteScope com a lista de conexões" width="900">
+</p>
+
+---
+
+## Sumário
+
+- [Visão geral](#visão-geral)
+- [Recursos](#recursos)
+- [Capturas de tela](#capturas-de-tela)
+- [Requisitos](#requisitos)
+- [Como executar](#como-executar)
+- [Uso](#uso)
+- [Segurança](#segurança)
+- [Onde ficam os dados](#onde-ficam-os-dados)
+- [Arquitetura do código](#arquitetura-do-código)
+- [Testes](#testes)
+- [Gerar o AppImage](#gerar-o-appimage)
+- [Histórico de versões](#histórico-de-versões)
+- [Créditos](#créditos)
+
+---
+
+## Visão geral
+
+O **RemoteScope** é um cliente de acesso remoto para Linux, no estilo do KRDC/Remmina, que reúne os três
+protocolos mais usados no dia a dia de suporte técnico numa interface única, com abas:
+
+| Protocolo | Motor | Como aparece |
+|-----------|-------|--------------|
+| **RDP** | FreeRDP do sistema (`xfreerdp3` ou `xfreerdp`) | Embutido na aba com `/parent-window` |
+| **VNC** | Cliente próprio, em Python puro (RFB 3.3/3.7/3.8) | Desenhado direto na aba |
+| **SSH** | OpenSSH do sistema | Num `xterm` embutido na aba (ou no terminal da sessão) |
+
+O app é distribuído como **AppImage** (um único arquivo, sem instalação) e se adapta à distribuição: procura os
+FreeRDP instalados, usa o mais novo e ajusta a linha de comando às opções que aquela versão aceita
+(FreeRDP 2 do Linux Mint/Ubuntu/Debian e FreeRDP 3). Quando falta alguma dependência, a página **Diagnóstico**
+mostra o que falta e instala pelo gerenciador de pacotes da distro.
+
+A interface é toda em **português do Brasil** e segue o tema do sistema (Breeze claro/escuro; no KDE Plasma lê o
+esquema de cores, a cor de destaque, a fonte e o tema de ícones).
+
+---
+
+## Recursos
+
+### Conexões
+- Lista com **grupos**, **favoritas**, **recentes** e filtro por protocolo; filtro de texto instantâneo.
+- Duas vistas: **lista detalhada** (colunas ordenáveis) e **cartões** com miniatura.
+- Painel lateral com **prévia da última imagem** da sessão, status, detalhes e ações (conectar, editar, duplicar, favoritar, excluir).
+- **Conexão rápida** na barra de cima: `192.168.0.10`, `usuario@servidor:2222`, `rdp://host`, `vnc://host:1`, `ssh://host`.
+- **Importação** de perfis do Remmina (`.remmina`) e de arquivos `.rdp`.
+- **Backup** das conexões num arquivo `.rsbackup` criptografado com senha (AES-256-GCM + scrypt).
+
+### Status em tempo real
+- Cada conexão é testada em segundo plano e aparece como **Online**, **Instável** ou **Offline** (verde, amarelo, vermelho), com o **tempo de resposta**.
+- Instabilidade é detectada por falhas intermitentes, latência alta (> 300 ms) ou variação grande (jitter).
+- Conexões que passam por túnel são testadas pelo servidor do túnel.
+
+### Sessões
+- **Abas** para várias sessões ao mesmo tempo, de protocolos diferentes.
+- **Mosaico**: várias sessões lado a lado, com status e botões em cada bloco; *Conectar todas* pelo clique direito num grupo.
+- **Tela cheia** com barra flutuante compacta (trocar de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, sair, desconectar).
+- **Resolução automática** que acompanha o tamanho da janela; se o servidor não muda de resolução, a imagem é escalada. Resoluções fixas e personalizadas.
+- **Escalar** entre “ajustar à janela” e “tamanho real” sem reconectar.
+- **Captura do teclado**: atalhos vão para o computador remoto e o foco volta sozinho à sessão; layout ABNT2 no Windows remoto.
+- **Captura de tela** da sessão, **modo só visualizar** (VNC) e **reconexão automática**.
+
+### Rede
+- **Túnel SSH**: RDP e VNC passam por um servidor SSH, sem abrir as portas 3389/5900 na internet.
+- **ProxyJump** (servidor intermediário) para SSH.
+- **Wake-on-LAN**: botão *Ligar*, descoberta do MAC pela tabela ARP e opção de ligar sozinho ao conectar.
+
+### Arquivos
+- Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
+- No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
+
+### Diagnóstico e configurações
+- Página **Diagnóstico** com sistema, sessão gráfica, motores, dependências (instalação com um clique) e erros recentes.
+- **Configurações** no estilo do KDE: geral, sessões, status e miniaturas, senhas e segurança, capturas e terminal, importar/exportar.
+
+---
+
+## Capturas de tela
+
+> As capturas abaixo foram feitas com conexões de demonstração e servidores de teste locais (RDP, VNC e SSH)
+> rodando na mesma máquina; nomes, endereços e arquivos são fictícios.
+
+### Tela principal
+
+| Lista detalhada | Cartões |
+|:---:|:---:|
+| ![Lista de conexões](docs/screenshots/conexoes.png) | ![Vista em cartões](docs/screenshots/conexoes-cartoes.png) |
+
+Lista com grupos à esquerda, status e tempo de resposta de cada conexão no centro e o painel de detalhes à direita.
+Depois da primeira conexão, o painel mostra a miniatura da última imagem da sessão:
+
+![Painel com miniatura da sessão](docs/screenshots/painel-miniatura.png)
+
+### Sessões em abas
+
+**RDP** — FreeRDP embutido na aba, com a barra de ferramentas da sessão (tela cheia, escalar, resolução, teclado, captura, Ctrl+Alt+Del, arquivos):
+
+![Sessão RDP](docs/screenshots/sessao-rdp.png)
+
+**VNC** — cliente próprio, com escala, modo só visualizar e captura do teclado:
+
+![Sessão VNC](docs/screenshots/sessao-vnc.png)
+
+**SSH** — terminal embutido, com comando inicial opcional:
+
+![Sessão SSH](docs/screenshots/sessao-ssh.png)
+
+### Mosaico e tela cheia
+
+| Mosaico | Tela cheia com barra flutuante |
+|:---:|:---:|
+| ![Mosaico com três sessões](docs/screenshots/mosaico.png) | ![Tela cheia](docs/screenshots/tela-cheia.png) |
+
+### Arquivos (SFTP)
+
+Este computador à esquerda, o servidor à direita e a fila de transferências embaixo:
+
+![Transferência de arquivos por SFTP](docs/screenshots/arquivos-sftp.png)
+
+### Editar conexão
+
+| Básico | Tela | RDP | Segurança |
+|:---:|:---:|:---:|:---:|
+| ![Aba Básico](docs/screenshots/editar-basico.png) | ![Aba Tela](docs/screenshots/editar-tela.png) | ![Aba RDP](docs/screenshots/editar-rdp.png) | ![Aba Segurança](docs/screenshots/editar-seguranca.png) |
+
+| Rede (túnel SSH e Wake-on-LAN) | SSH |
+|:---:|:---:|
+| ![Aba Rede](docs/screenshots/editar-rede-tunel.png) | ![Aba SSH](docs/screenshots/editar-ssh.png) |
+
+### Diagnóstico, configurações e sobre
+
+| Diagnóstico | Configurações |
+|:---:|:---:|
+| ![Diagnóstico](docs/screenshots/diagnostico.png) | ![Configurações](docs/screenshots/configuracoes.png) |
+
+<p align="center"><img src="docs/screenshots/sobre.png" alt="Janela Sobre" width="480"></p>
+
+---
+
+## Requisitos
+
+**Para usar o AppImage**
+
+| Componente | Para quê | Obrigatório |
+|------------|----------|:-----------:|
+| Linux x86_64 com X11 ou Wayland (via XWayland) | Interface e sessões embutidas | ✅ |
+| FreeRDP 2 ou 3 (`xfreerdp3`/`xfreerdp`) | Conexões RDP | Só para RDP |
+| OpenSSH (`ssh`) | Conexões SSH | Só para SSH |
+| `xterm` | Terminal SSH dentro da aba | Recomendado |
+| `secret-tool` (libsecret) | Guardar senhas no chaveiro (KWallet / GNOME Keyring) | Opcional |
+| `pkexec` (polkit) | Instalar dependências pela página Diagnóstico | Opcional |
+
+O VNC não precisa de nada externo. A página **Diagnóstico** detecta o que falta e instala os pacotes em
+Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
+
+**Para rodar a partir do código-fonte**
+
+- Python 3.10 ou mais novo
+- Pacotes Python listados em [`requirements.txt`](requirements.txt): `PySide6-Essentials` e `paramiko`
+
+---
+
+## Como executar
+
+**AppImage**
+
+```bash
+chmod +x RemoteScope-2.6.1-x86_64.AppImage
+```
+
+```bash
+./RemoteScope-2.6.1-x86_64.AppImage
+```
+
+**Código-fonte**
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python3 run.py
+```
+
+---
+
+## Uso
+
+### Linha de comando
+
+| Comando | O que faz |
+|---------|-----------|
+| `remotescope` | Abre a janela principal |
+| `remotescope rdp://servidor` | Abre direto uma conexão RDP (também `vnc://` e `ssh://`) |
+| `remotescope arquivo.rdp` | Abre um arquivo `.rdp` |
+| `remotescope perfil.remmina` | Abre um perfil do Remmina |
+| `remotescope --wayland` | Usa o Wayland nativo (sem XWayland; as sessões RDP/SSH abrem em janela separada) |
+| `remotescope --selftest usuario@host:22 ~/.ssh/chave destino:5900` | Diagnóstico pelo terminal: versões, login SSH, SFTP e túnel |
+
+O arquivo `.desktop` registra o app para os links `rdp://` e `vnc://` e para os arquivos `.rdp` e `.remmina`.
+
+### Formatos de endereço
+
+| Exemplo | Resultado |
+|---------|-----------|
+| `192.168.0.10` | Host com a porta padrão do protocolo escolhido |
+| `usuario@servidor:2222` | Usuário e porta |
+| `DOMINIO\usuario@servidor` | Usuário de domínio (RDP) |
+| `vnc://servidor:1` | VNC no display 1 (porta 5901) |
+| `[::1]:3389` | IPv6 |
+
+### Atalhos de teclado
+
+| Atalho | Ação |
+|--------|------|
+| `Ctrl+N` | Nova conexão |
+| `Ctrl+L` | Ir para a conexão rápida |
+| `Ctrl+Alt+Enter` | Entrar/sair da tela cheia |
+| `F5` | Verificar o status de todas as conexões |
+| `Esc` / `Alt+←` / botão “voltar” do mouse | Sair de Configurações ou Diagnóstico |
+| `Ctrl+Q` | Fechar o app |
+
+---
+
+## Segurança
+
+- **RDP:** protocolo de segurança (Automática, NLA, NLA estendida, TLS ou RDP), versão mínima do TLS, nível de
+  segurança do OpenSSL, política de certificado (confiar no primeiro uso, recusar ou ignorar), impressão digital
+  fixa (SHA-256), Kerberos opcional e *Restricted Admin*. Quando o certificado não é confiável, o app mostra a
+  impressão digital e pergunta antes de continuar.
+- **Senha do RDP** vai para o FreeRDP por *stdin*, nunca pela linha de comando (não aparece na lista de processos).
+- **VNC:** criptografia TLS automática, obrigatória ou desligada; VeNCrypt (TLS/X509), versão do TLS e verificação
+  do certificado com CA própria.
+- **SSH:** política da chave do servidor (perguntar, aceitar novas, estrita), login só por chave, encaminhamento do
+  agente e servidor intermediário (ProxyJump).
+- **Senhas** ficam no chaveiro do sistema via `secret-tool` (KWallet ou GNOME Keyring). Nenhuma senha é gravada em
+  arquivo do app; guardar senhas é opcional e vem desligado.
+- **Arquivo de conexões** é gravado com permissão `600`.
+- **Backup** `.rsbackup`: AES-256-GCM com chave derivada da senha por scrypt.
+
+---
+
+## Onde ficam os dados
+
+| O quê | Caminho |
+|-------|---------|
+| Conexões | `~/.config/remotescope/connections.json` (permissão 600) |
+| Configurações | `~/.config/remotescope/settings.json` |
+| Miniaturas das sessões | `~/.local/share/remotescope/thumbs/` |
+| Capturas de tela | `~/Imagens/RemoteScope/` (ou `~/Pictures/RemoteScope/`) |
+| Perfis do Remmina importados | `~/.local/share/remmina/*.remmina` (e o caminho do Flatpak) |
+
+---
+
+## Arquitetura do código
+
+O código é dividido em duas camadas: `core` (sem interface: protocolos, perfis, dependências) e `ui` (janela,
+páginas, sessões e diálogos em PySide6).
+
+```
+RemoteScope/
+├── run.py                     # ponto de entrada
+├── build.sh                   # gera o AppImage
+├── requirements.txt
+├── remotescope/
+│   ├── app.py                 # nome, versão e autor
+│   ├── main.py                # inicialização, XWayland, argumentos e --selftest
+│   ├── core/
+│   │   ├── profiles.py        # modelo de conexão, armazenamento e importação (.remmina / .rdp)
+│   │   ├── settings.py        # configurações gerais
+│   │   ├── rdp.py             # linha de comando do FreeRDP e tradução dos erros
+│   │   ├── vnc.py             # cliente VNC próprio (RFB, Tight/JPEG, ZRLE, Zlib, CopyRect, VeNCrypt)
+│   │   ├── des.py             # DES em Python puro, só para a autenticação VNC
+│   │   ├── keys.py            # teclas do Qt → keysyms X11 (VNC)
+│   │   ├── ssh.py             # linha de comando do OpenSSH (xterm embutido ou terminal externo)
+│   │   ├── sshlib.py          # SSH embutido (paramiko): túnel para RDP/VNC e SFTP
+│   │   ├── monitor.py         # status Online/Instável/Offline com latência
+│   │   ├── wol.py             # Wake-on-LAN e descoberta do MAC
+│   │   ├── secrets.py         # senhas no chaveiro do sistema (secret-tool)
+│   │   ├── backup.py          # exportar/importar .rsbackup criptografado
+│   │   ├── deps.py            # distro, sessão gráfica, motores externos e instalação de pacotes
+│   │   ├── paths.py           # pastas XDG e ambiente limpo para programas do sistema
+│   │   └── x11.py             # acesso mínimo à libX11 para acompanhar as janelas embutidas
+│   ├── ui/
+│   │   ├── window.py          # janela principal e atalhos
+│   │   ├── page_connections.py# lista, painel, conexão rápida, abas, mosaico e tela cheia
+│   │   ├── sessions.py        # sessões RDP, VNC e SSH nas abas
+│   │   ├── sftp.py            # aba de arquivos (SFTP)
+│   │   ├── sshflow.py         # ponte entre threads e interface para senha e chave SSH
+│   │   ├── dialogs.py         # editar conexão, senha, certificado, importar, Sobre
+│   │   ├── page_diag.py       # página Diagnóstico
+│   │   ├── page_settings.py   # página Configurações
+│   │   ├── thumbs.py          # miniaturas das sessões
+│   │   ├── theme.py / style.py# tema do sistema (Breeze/KDE) e estilo próprio
+│   │   ├── icons.py / widgets.py / kit.py  # ícones, widgets e peças de interface
+│   └── assets/icons/          # ícones Breeze (claro e escuro) usados pelo app
+├── packaging/                 # AppRun, .desktop e gerador do ícone
+├── tools/                     # scripts de build (prune, bundle_icons) e de capturas
+├── tests/                     # testes automatizados (pytest)
+└── docs/                      # logo e capturas de tela deste README
+```
+
+---
+
+## Testes
+
+```bash
+python3 -m pytest tests
+```
+
+São 24 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN e backup;
+`tests/test_ui.py` abre a janela principal e os diálogos.
+
+---
+
+## Gerar o AppImage
+
+```bash
+./build.sh
+```
+
+Gera `RemoteScope-<versão>-x86_64.AppImage`. O script usa PyInstaller, enxuga o pacote (`tools/prune.py`)
+e empacota com o `appimagetool` ou, na falta dele, com `mksquashfs` + runtime do AppImage.
+Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appimagetool` **ou** `squashfs-tools`.
+
+---
+
+## Histórico de versões
+
+### 2.4
+- **Layout novo:** grupos, protocolos e favoritas à esquerda; lista com filtro no centro; painel com prévia, status e CONECTAR à direita; conexão rápida na barra de cima.
+- **Qualquer distro:** procura todos os FreeRDP instalados, usa o mais novo e adapta os comandos às opções daquela versão (FreeRDP 2 e 3). Instala dependências em Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
+- **Resolução:** a automática acompanha a janela (resolução dinâmica); se o servidor não muda de resolução, a imagem é escalada. Resolução fixa é mantida ao redimensionar. Lista com as principais e opção “Personalizada…”.
+- **Tela cheia:** barra compacta só com ícones (troca de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, sair, desconectar).
+- **Teclado:** volta sozinho para a sessão depois de cliques na barra ou Alt+Tab, sem puxar o foco de outros programas. ABNT2 no Windows remoto.
+- **Mais rápido para conectar:** a sessão inicia na hora; a biblioteca do SSH só carrega quando é usada.
+- **Reconexão automática, VNC com acentos (UTF-8) e prévias que não ficam pretas.**
+
+### 2.1
+- **Status na lista:** Online, Instável ou Offline, com o tempo de resposta, testado em segundo plano.
+- **Túnel SSH** para RDP e VNC (aba Rede).
+- **Arquivos:** aba SFTP com duas colunas e arrastar e soltar; no RDP, o botão Arquivos abre a pasta compartilhada.
+- **Wake-on-LAN:** botão Ligar, descoberta do MAC e opção de ligar sozinho ao conectar.
+- **Miniaturas** da última imagem de cada sessão no painel e na dica da lista.
+- **Mosaico** com várias sessões lado a lado e “Conectar todas” num grupo.
+- **Tela cheia** com troca de sessão, escolha do monitor e tempo de resposta na barra.
+- **Escalar** entre ajustar à janela e tamanho real, sem reconectar.
+- **Conexão mais rápida:** sem Kerberos fora de domínio, servidores de resolução fixa já conectam escalados e as senhas são lidas do chaveiro em segundo plano.
+
+---
+
+## Créditos
+
+- Desenvolvido por **Samuel Gomes**.
+- Ícones do tema **Breeze** (KDE), licença LGPL, incluídos em `remotescope/assets/icons`.
+- Motores externos: [FreeRDP](https://www.freerdp.com/) e [OpenSSH](https://www.openssh.com/); SSH embutido com [Paramiko](https://www.paramiko.org/); interface em [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/).

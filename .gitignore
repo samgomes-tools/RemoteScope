@@ -1,0 +1,11 @@
+# gerados pela build
+build/
+AppDir/
+dist/
+*.AppImage
+*.spec
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/

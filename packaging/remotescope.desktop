@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RemoteScope
+GenericName=Acesso remoto
+Comment=Acesso remoto RDP, VNC e SSH em abas
+Exec=remotescope %U
+Icon=remotescope
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=rdp;vnc;ssh;remoto;remmina;krdc;
+MimeType=x-scheme-handler/rdp;x-scheme-handler/vnc;application/x-rdp;application/x-remmina;
+StartupWMClass=remotescope
