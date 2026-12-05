@@ -153,13 +153,11 @@ Este computador à esquerda, o servidor à direita e a fila de transferências e
 |:---:|:---:|
 | ![Aba Rede](docs/screenshots/editar-rede-tunel.png) | ![Aba SSH](docs/screenshots/editar-ssh.png) |
 
-### Diagnóstico, configurações e sobre
+### Diagnóstico e configurações
 
 | Diagnóstico | Configurações |
 |:---:|:---:|
 | ![Diagnóstico](docs/screenshots/diagnostico.png) | ![Configurações](docs/screenshots/configuracoes.png) |
-
-<p align="center"><img src="docs/screenshots/sobre.png" alt="Janela Sobre" width="480"></p>
 
 ---
 
