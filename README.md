@@ -378,6 +378,5 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ## Créditos
 
-- Desenvolvido por **Samuel Gomes**.
 - Ícones do tema **Breeze** (KDE), licença LGPL, incluídos em `remotescope/assets/icons`.
 - Motores externos: [FreeRDP](https://www.freerdp.com/) e [OpenSSH](https://www.openssh.com/); SSH embutido com [Paramiko](https://www.paramiko.org/); interface em [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/).
