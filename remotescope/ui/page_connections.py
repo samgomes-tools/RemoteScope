@@ -1436,7 +1436,6 @@ class ConnectionsPage(QWidget):
         self.monitor = monitor.Monitor(settings["monitor_interval"], settings["monitor_enabled"])
         self.monitor.changed.connect(self._monitor_changed)
         self._copy = None
-        self._copy_dismissed = None
         self._copy_dlg = None
         self.copy_monitor = CopyMonitor(self._rdp_pids, self)
         self.copy_monitor.changed.connect(self._copy_changed)
@@ -2268,23 +2267,18 @@ class ConnectionsPage(QWidget):
         return out
 
     def _copy_changed(self, t):
-        self._copy = t
-        pill = self.copy_pill
-        if t is None or t.started == self._copy_dismissed or \
-                t.state == "done" and time.time() - t.finished > 8:
-            pill.hide()
+        """Só aparece enquanto copia; ao terminar (de qualquer jeito) some sem dizer nada."""
+        copying = t is not None and t.state == "copy"
+        self._copy = t if copying else None
+        if copying:
+            self.copy_pill.set_transfer(t)
+            self.copy_pill.show()
+            if self._copy_dlg is not None and self._copy_dlg.isVisible():
+                self._copy_dlg.update_transfer(t)
         else:
-            pill.set_transfer(t)
-            pill.show()
-            if t.state == "done":
-                QTimer.singleShot(8500, self._copy_hide_done)
-        if self._copy_dlg is not None and self._copy_dlg.isVisible() and t is not None:
-            self._copy_dlg.update_transfer(t)
-
-    def _copy_hide_done(self):
-        t = self._copy
-        if t is None or t.state == "done" and time.time() - t.finished > 8:
             self.copy_pill.hide()
+            if self._copy_dlg is not None and self._copy_dlg.isVisible():
+                self._copy_dlg.close()
 
     def show_copy_details(self):
         t = self._copy
@@ -2292,16 +2286,9 @@ class ConnectionsPage(QWidget):
             return
         if self._copy_dlg is None or not self._copy_dlg.isVisible():
             self._copy_dlg = CopyDialog(self.window(), t)
-            self._copy_dlg.finished.connect(self._copy_dialog_closed)
             self._copy_dlg.show()
         self._copy_dlg.raise_()
         self._copy_dlg.activateWindow()
-
-    def _copy_dialog_closed(self, _=0):
-        t = self._copy
-        if t is not None and t.state != "copy":  # já foi visto: some da barra
-            self._copy_dismissed = t.started
-            self.copy_pill.hide()
 
     def close_all(self):
         for s in list(self.sessions):

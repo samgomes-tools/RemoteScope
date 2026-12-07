@@ -416,7 +416,7 @@ def apply_all(app, mode="system", icon_style=None):
     if icon_style:
         ICON_STYLE = icon_style
     apply(app, mode)
-    app.setStyleSheet(qss() + (app_qss() if APP else "") + extra_qss())
+    app.setStyleSheet(qss() + (app_qss() if APP else "") + arrows_qss() + extra_qss())
 
 
 def _check_png():
@@ -435,6 +435,60 @@ def _check_png():
     p.end()
     pm.save(path)
     return path
+
+
+def _arrow_png(color, up=False):
+    """Seta fina (chevron) na cor dada, para os menus suspensos e os campos numéricos."""
+    import tempfile
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QPainter, QPen, QPixmap
+    name = f"chevron-{'up' if up else 'down'}-{color.lstrip('#')}.png"
+    path = os.path.join(tempfile.gettempdir(), f"remotescope-{os.getuid()}", name)
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        pm = QPixmap(40, 40)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(color), 4.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        pts = [QPointF(9, 15), QPointF(20, 26), QPointF(31, 15)]
+        if up:
+            pts = [QPointF(x.x(), 40 - x.y()) for x in pts]
+        p.drawPolyline(pts)
+        p.end()
+        pm.save(path)
+    return path.replace(os.sep, "/")
+
+
+def arrows_qss():
+    """Setas dos menus suspensos e dos campos numéricos: chevron fino, sem o quadrado do estilo Fusion."""
+    down, up = _arrow_png(MUTED), _arrow_png(MUTED, up=True)
+    down_h, up_h = _arrow_png(TITLE), _arrow_png(TITLE, up=True)
+    down_off = _arrow_png(mix(BG, MUTED, 0.5))
+    hover = alpha(ACCENT, 0.16)
+    return f"""
+QComboBox {{ padding-right: 28px; combobox-popup: 0; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 28px;
+    border: none; background: transparent; }}
+QComboBox::down-arrow {{ image: url({down}); width: 11px; height: 11px; }}
+QComboBox::down-arrow:hover, QComboBox::down-arrow:on {{ image: url({down_h}); }}
+QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
+QComboBox QAbstractItemView {{ padding: 4px; }}
+QComboBox QAbstractItemView::item {{ min-height: 26px; padding: 0 8px; border-radius: 4px; }}
+QComboBox QAbstractItemView::item:selected {{ background: {alpha(ACCENT, 0.32)}; color: {TITLE}; }}
+QSpinBox {{ padding-right: 22px; }}
+QSpinBox::up-button, QSpinBox::down-button {{ subcontrol-origin: border; width: 22px; border: none;
+    background: transparent; }}
+QSpinBox::up-button {{ subcontrol-position: top right; border-top-right-radius: 4px; }}
+QSpinBox::down-button {{ subcontrol-position: bottom right; border-bottom-right-radius: 4px; }}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover {{ background: {hover}; }}
+QSpinBox::up-arrow {{ image: url({up}); width: 9px; height: 9px; }}
+QSpinBox::down-arrow {{ image: url({down}); width: 9px; height: 9px; }}
+QSpinBox::up-arrow:hover {{ image: url({up_h}); }}
+QSpinBox::down-arrow:hover {{ image: url({down_h}); }}
+QSpinBox::up-arrow:disabled, QSpinBox::up-arrow:off {{ image: url({_arrow_png(mix(BG, MUTED, 0.5), up=True)}); }}
+QSpinBox::down-arrow:disabled, QSpinBox::down-arrow:off {{ image: url({down_off}); }}
+"""
 
 
 def app_qss():
@@ -518,4 +572,4 @@ def build_qss():
     from .style import extra_qss
     if not BG and QApplication.instance():
         apply(QApplication.instance(), "system")
-    return qss() + (app_qss() if APP else "") + extra_qss()
+    return qss() + (app_qss() if APP else "") + arrows_qss() + extra_qss()

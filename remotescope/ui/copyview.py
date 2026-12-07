@@ -1,21 +1,16 @@
-"""Aviso de cópia do Windows na barra da sessão: ícone + situação (Copiando, Concluída, Interrompida), sempre do
-mesmo tamanho. A dica explica; o clique abre a janela com os detalhes e o aviso de não fechar a origem."""
+"""Aviso de cópia do Windows na barra da sessão: um botão de informação que só aparece enquanto copia.
+O clique abre a janela com o aviso de não fechar a origem. Não diz se a cópia terminou bem ou mal."""
 import copy
-import html
-import os
-import shutil
-import subprocess
 import threading
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QTreeWidget,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QSizePolicy, QTreeWidget,
                                QTreeWidgetItem)
 
 from . import icons, theme
 from .kit import Dialog
 from .widgets import KeyVal
-from ..core import clipcopy, paths
+from ..core import clipcopy
 
 
 def fmt_size(b):
@@ -25,17 +20,6 @@ def fmt_size(b):
             return (f"{b:.0f} {u}" if u in ("B", "KB") else f"{b:.1f} {u}").replace(".", ",")
         b /= 1024
     return ""
-
-
-def open_folder(path):
-    """Abre a pasta no gerenciador de arquivos (fora do ambiente do AppImage)."""
-    opener = shutil.which("xdg-open", path=paths.clean_env().get("PATH"))
-    if opener and path:
-        try:
-            subprocess.Popen([opener, path], env=paths.clean_env(), stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
-        except OSError:
-            pass
 
 
 class CopyMonitor(QObject):
@@ -72,19 +56,8 @@ class CopyMonitor(QObject):
         threading.Thread(target=run, name="copy-watch", daemon=True).start()
 
 
-STATE_TEXT = {"copy": "Copiando", "done": "Concluída", "error": "Interrompida"}
-STATE_TIP = {"copy": "Copiando arquivos do Windows. Não feche a janela de origem no Windows até terminar.",
-             "done": "Cópia do Windows concluída.",
-             "error": "Cópia do Windows interrompida."}
-STATE_ICON = {"copy": "copy", "done": "ok", "error": "close"}
-
-
-def state_color(state):
-    return {"copy": theme.ACCENT, "done": theme.GREEN, "error": theme.ERROR}[state]
-
-
 class CopyPill(QFrame):
-    """Ícone + situação (Copiando, Concluída, Interrompida), sempre do mesmo tamanho."""
+    """Botão de informação na barra da sessão, visível só enquanto há uma cópia do Windows em andamento."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -95,32 +68,24 @@ class CopyPill(QFrame):
         lay.setSpacing(7)
         self.ic = QLabel()
         lay.addWidget(self.ic)
-        self.text = QLabel()
+        self.text = QLabel("Copiando")
         lay.addWidget(self.text, 1)
-        # largura fixa: a da palavra mais comprida, para o botão não mudar de tamanho entre os estados
-        f = self.text.font()
-        f.setBold(True)
-        from PySide6.QtGui import QFontMetrics
-        w = max(QFontMetrics(f).horizontalAdvance(t) for t in STATE_TEXT.values())
-        self.setFixedSize(10 + 16 + 7 + w + 8 + 12, 32)
-        self.on_click = None
-        self.state = None
-        self.hide()
-
-    def set_transfer(self, t):
-        state = t.state
-        if state == self.state:
-            return
-        self.state = state
-        color = state_color(state)
+        self.setFixedHeight(32)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        color = theme.ACCENT
         self.setStyleSheet(f"""
             QFrame#CopyPill {{ border: 1px solid {theme.alpha(color, 0.35)}; border-radius: 6px;
                                background: {theme.alpha(color, 0.08)}; }}
             QFrame#CopyPill:hover {{ background: {theme.alpha(color, 0.16)}; }}
             QFrame#CopyPill QLabel {{ background: transparent; border: none; color: {color}; font-weight: 600; }}""")
-        self.ic.setPixmap(icons.icon(STATE_ICON[state], color, 16).pixmap(16, 16))
-        self.text.setText(STATE_TEXT[state])
-        self.setToolTip(STATE_TIP[state] + "\nClique para ver os detalhes")
+        self.ic.setPixmap(icons.icon("info", color, 16).pixmap(16, 16))
+        self.setToolTip("Copiando arquivos do Windows. Não feche a janela de origem no Windows.\n"
+                        "Clique para ver o aviso")
+        self.on_click = None
+        self.hide()
+
+    def set_transfer(self, t):
+        pass  # sempre igual: só existe enquanto copia
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.on_click:
@@ -128,41 +93,49 @@ class CopyPill(QFrame):
 
 
 class CopyDialog(Dialog):
-    """Detalhes da cópia, atualizados enquanto a janela está aberta."""
+    """Aviso de não fechar a origem, com o que está sendo copiado. Fecha sozinho quando a cópia acaba."""
 
     def __init__(self, parent, t):
-        super().__init__(parent, "Cópia do Windows", "", width=620)
+        super().__init__(parent, "Cópia do Windows", "", width=600)
         self.setModal(False)
         self.sub = QLabel()
         self.sub.setObjectName("Muted")
         self.sub.setWordWrap(True)
         self.body.addWidget(self.sub)
-        self.big = QLabel()
-        self.body.addWidget(self.big)
 
-        self.warn = QFrame()
-        wl = QHBoxLayout(self.warn)
+        wc = theme.WARN
+        warn = QFrame()
+        warn.setStyleSheet(f"QFrame {{ background: {theme.alpha(wc, 0.12)}; border: 1px solid "
+                           f"{theme.alpha(wc, 0.4)}; border-radius: 6px; }} "
+                           f"QLabel {{ border: none; background: transparent; }}")
+        wl = QHBoxLayout(warn)
         wl.setContentsMargins(12, 10, 12, 10)
         wl.setSpacing(10)
-        self.warn_ic = QLabel("⚠")
-        wl.addWidget(self.warn_ic, 0, Qt.AlignTop)
-        self.warn_text = QLabel()
-        self.warn_text.setWordWrap(True)
-        self.warn_text.setTextFormat(Qt.RichText)
-        wl.addWidget(self.warn_text, 1)
-        self.body.addWidget(self.warn)
+        ic = QLabel("⚠")
+        ic.setStyleSheet(f"color:{wc}; font-size: 16pt;")
+        wl.addWidget(ic, 0, Qt.AlignTop)
+        text = QLabel(
+            f"<b style='color:{wc}'>Não feche a janela de origem no Windows enquanto copia.</b><br>"
+            "Os arquivos são lidos do Windows aos poucos, enquanto são colados aqui. Se você fechar a janela "
+            "ou o programa de onde copiou (Explorer, arquivo .zip, e-mail…), ou copiar outra coisa no Windows, "
+            "a cópia pode falhar no meio.<br><span style='color:%s'>Para arquivos grandes, prefira a pasta "
+            "compartilhada (botão Arquivos): quem copia é o próprio Windows.</span>" % theme.MUTED)
+        text.setWordWrap(True)
+        text.setTextFormat(Qt.RichText)
+        wl.addWidget(text, 1)
+        self.body.addWidget(warn)
 
         self.kv = KeyVal()
         self.body.addWidget(self.kv)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Arquivo", "Tamanho", "Situação"])
+        self.tree.setHeaderLabels(["Arquivo", "Tamanho"])
         self.tree.setRootIsDecorated(False)
+        self.tree.setSelectionMode(QTreeWidget.NoSelection)
+        self.tree.setFocusPolicy(Qt.NoFocus)
         self.tree.setIconSize(QSize(16, 16))
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tree.setMinimumHeight(160)
+        self.tree.setMinimumHeight(140)
         self.body.addWidget(self.tree)
-        self.b_open = self.add_button("Abrir pasta de destino", None, lambda: open_folder(self.t.destination))
-        self.b_open.setIcon(icons.icon("group", None, 16))
         self.add_button("Fechar", "primary", self.accept)
         self.t = None
         self.update_transfer(t)
@@ -171,57 +144,17 @@ class CopyDialog(Dialog):
         if t is None:
             return
         self.t = t
-        color = state_color(t.state)
         self.sub.setText(f"Arquivos copiados na sessão “{t.session}” e colados neste computador." if t.session else
                          "Arquivos copiados numa sessão RDP e colados neste computador.")
-        self.big.setText({"copy": "Copiando…", "done": "Cópia concluída", "error": "Cópia interrompida"}[t.state])
-        self.big.setStyleSheet(f"font-size: 16pt; font-weight: 600; color: {color};")
-
-        wc = theme.ERROR if t.state == "error" else (theme.GREEN if t.state == "done" else theme.WARN)
-        self.warn.setStyleSheet(f"QFrame {{ background: {theme.alpha(wc, 0.12)}; border: 1px solid "
-                                f"{theme.alpha(wc, 0.4)}; border-radius: 6px; }} "
-                                f"QLabel {{ border: none; background: transparent; }}")
-        self.warn_ic.setText("✕" if t.state == "error" else ("✓" if t.state == "done" else "⚠"))
-        self.warn_ic.setStyleSheet(f"color:{wc}; font-size: 16pt;")
-        tip = ("<span style='color:%s'>Para arquivos grandes, prefira a pasta compartilhada (botão Arquivos): "
-               "quem copia é o próprio Windows.</span>" % theme.MUTED)
-        if t.state == "error":
-            self.warn_text.setText(f"<b style='color:{wc}'>A cópia foi interrompida.</b><br>"
-                                   f"{html.escape(t.reason)}<br>Copie de novo no Windows e cole outra vez, deixando "
-                                   f"a janela de origem aberta até o fim.<br>{tip}")
-        elif t.state == "done":
-            self.warn_text.setText(f"<b style='color:{wc}'>Cópia concluída.</b><br>Já pode fechar a janela de "
-                                   "origem no Windows.")
-        else:
-            self.warn_text.setText(
-                f"<b style='color:{wc}'>Não feche a janela de origem no Windows até a cópia terminar.</b><br>"
-                "Os arquivos são lidos do Windows aos poucos, enquanto são colados aqui. Se você fechar a janela "
-                "ou o programa de onde copiou (Explorer, arquivo .zip, e-mail…), ou copiar outra coisa no Windows, "
-                f"a cópia falha no meio.<br>{tip}")
-
         self.kv.set("Origem", "Área de transferência do Windows" + (f" · sessão “{t.session}”" if t.session else ""))
         self.kv.set("Destino", t.destination or "—")
         self.kv.set("Colando com", t.app or "—")
-        self.kv.set("Arquivo atual", t.current if t.state == "copy" and t.current else "—")
         n = len(t.files)
         self.kv.set("Arquivos", f"{n} arquivo{'s' if n != 1 else ''} · {fmt_size(t.total)}")
-        self.b_open.setEnabled(bool(t.destination and os.path.isdir(t.destination)))
-
-        labels = {"done": "Concluído", "wait": "Aguardando", "error": "Não copiado"}
-        colors = {"done": theme.GREEN, "copy": theme.ACCENT, "error": theme.ERROR, "wait": theme.MUTED}
         rels = sorted(t.files)
-        if self.tree.topLevelItemCount() != len(rels):
+        if [self.tree.topLevelItem(i).text(0) for i in range(self.tree.topLevelItemCount())] != rels:
             self.tree.clear()
             for rel in rels:
-                it = QTreeWidgetItem([rel, fmt_size(t.files[rel]), ""])
+                it = QTreeWidgetItem([rel, fmt_size(t.files[rel])])
                 it.setIcon(0, icons.icon("copy", None, 16))
-                it.setData(0, Qt.UserRole, rel)
                 self.tree.addTopLevelItem(it)
-        for i in range(self.tree.topLevelItemCount()):
-            it = self.tree.topLevelItem(i)
-            rel = it.data(0, Qt.UserRole)
-            st, _ = t.file_state(rel)
-            text = "Copiando" if st == "copy" else labels[st]
-            it.setText(2, text)
-            it.setForeground(2, QColor(colors[st]))
-

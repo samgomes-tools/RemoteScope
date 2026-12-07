@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.2-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.3-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -94,7 +94,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ### Arquivos
 - Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
 - No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
-- **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, ao colar no Linux arquivos copiados no Windows, aparece à direita da barra da sessão um aviso discreto com a situação: **Copiando** (azul), **Concluída** (verde) ou **Interrompida** (vermelho). Ao passar o mouse, mostra a explicação; ao clicar, abre uma janela com origem, destino, a lista de arquivos e o aviso para **não fechar a janela de origem no Windows** até terminar, já que os arquivos são lidos do Windows durante a colagem.
+- **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, enquanto arquivos copiados no Windows estão sendo colados no Linux, aparece à direita da barra da sessão um botão azul **ⓘ Copiando**. Ao clicar, abre o aviso para **não fechar a janela de origem no Windows** enquanto copia (os arquivos são lidos do Windows durante a colagem), com origem, destino e a lista de arquivos. Quando a cópia acaba, o botão some.
 
 ### Atualizações
 - Ao abrir, o app consulta a **última versão publicada no GitHub** (no máximo uma vez por dia, em segundo plano).
@@ -195,11 +195,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.6.2-x86_64.AppImage
+chmod +x RemoteScope-2.6.3-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.6.2-x86_64.AppImage
+./RemoteScope-2.6.3-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -361,6 +361,13 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ---
 
 ## Histórico de versões
+
+### 2.6.3
+- **Tela de acesso repaginada:** cabeçalho com a conexão, campo **Domínio** no RDP (aceita também `DOMINIO\usuario` no usuário) e botão para mostrar a senha.
+- **Criar/editar conexão:** visual novo em todas as abas, com seções, ícones nos campos e dicas em cartões.
+- **Menus suspensos e campos numéricos** com setas finas, sem a caixa quadrada.
+- **Cópia do Windows:** aviso simplificado, só um botão de informação enquanto copia.
+- **Tela cheia:** clicar, segurar e arrastar a barra sai da tela cheia, como no Windows. Botão **Verificar agora** em Configurações → Geral → Atualizações.
 
 ### 2.6.2
 - **Atualizações:** o app avisa quando há versão nova publicada no GitHub (verificação automática diária e botão em Configurações → Sobre).

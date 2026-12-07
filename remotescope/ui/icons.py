@@ -111,6 +111,10 @@ def _draw(name, p, s):
         p.drawEllipse(R(5.5, 1.8, 5, 5))
         poly((6.4, 6.4), (5.2, 10), (10.8, 10), (9.6, 6.4))
         poly((8, 10), (8, 14.5))
+    elif name == "user":
+        p.drawEllipse(R(5, 2, 6, 6)); poly((2.5, 14), (3.5, 11), (6, 9.5), (10, 9.5), (12.5, 11), (13.5, 14))
+    elif name == "lock":
+        p.drawRoundedRect(R(3, 7, 10, 7.5), k, k); poly((5.2, 7), (5.2, 5), (6.2, 3), (9.8, 3), (10.8, 5), (10.8, 7))
     elif name == "ok":
         poly((3, 8.5), (6.5, 12), (13, 4.5))
     elif name == "minimize":

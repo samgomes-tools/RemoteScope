@@ -4,12 +4,12 @@ import os
 import platform
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QSpinBox, QTabWidget,
                                QVBoxLayout, QWidget)
 
-from . import theme
+from . import icons, theme
 from .kit import Dialog, btn
 
 from ..app import APP_NAME, AUTHOR, VERSION
@@ -133,17 +133,56 @@ def QApplication_process():
 def _form():
     w = QWidget()
     f = QFormLayout(w)
-    f.setContentsMargins(18, 16, 18, 16)
+    f.setContentsMargins(20, 6, 20, 16)
     f.setHorizontalSpacing(16)
-    f.setVerticalSpacing(10)
-    f.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    f.setVerticalSpacing(9)
+    f.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
     return w, f
+
+
+def _page(w):
+    """Página de aba com rolagem (sem moldura), para as abas compridas caberem em telas menores."""
+    from PySide6.QtWidgets import QFrame, QScrollArea
+    sa = QScrollArea()
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QFrame.NoFrame)
+    sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    sa.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+    sa.setWidget(w)
+    # rótulos centralizados na altura dos campos de 32 px
+    for f in w.findChildren(QFormLayout):
+        for i in range(f.rowCount()):
+            it = f.itemAt(i, QFormLayout.LabelRole)
+            lb = it.widget() if it else None
+            if isinstance(lb, QLabel) and lb.text():
+                lb.setMinimumHeight(32)
+                lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    return sa
+
+
+def _section(f, text, first=False):
+    """Título de grupo dentro do formulário: texto em destaque com uma linha fina embaixo."""
+    lb = QLabel(text)
+    lb.setStyleSheet(f"color:{theme.ACCENT}; font-weight:600; padding-top:{4 if first else 14}px; "
+                     f"padding-bottom:5px; border:none; border-bottom:1px solid {theme.alpha(theme.MUTED, 0.25)};")
+    f.addRow(lb)
+    return lb
+
+
+def _field(edit, ico, h=32):
+    """Campo de texto com ícone à esquerda e altura padrão."""
+    edit.setMinimumHeight(h)
+    if ico:
+        edit.addAction(icons.icon(ico, theme.MUTED, 16), QLineEdit.LeadingPosition)
+    return edit
 
 
 def _combo(items, current):
     c = QComboBox()
     c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     c.setMinimumContentsLength(18)
+    c.setMinimumHeight(32)
     for text, val in items:
         c.addItem(text, val)
     i = c.findData(current)
@@ -151,10 +190,16 @@ def _combo(items, current):
     return c
 
 
-def _hint(text):
-    lb = QLabel(text)
-    lb.setObjectName("Muted")
+def _hint(text, kind="info"):
+    """Dica num cartão discreto (info = azul, warn = amarelo, error = vermelho)."""
+    color = {"info": theme.ACCENT, "warn": theme.WARN, "error": theme.ERROR}[kind]
+    mark = {"info": "ⓘ", "warn": "⚠", "error": "⚠"}[kind]
+    lb = QLabel(f"<table cellspacing=0 cellpadding=0><tr><td style='color:{color}; padding-right:8px'>{mark}</td>"
+                f"<td style='color:{theme.TEXT if kind != 'info' else theme.MUTED}'>{text}</td></tr></table>")
+    lb.setTextFormat(Qt.RichText)
     lb.setWordWrap(True)
+    lb.setStyleSheet(f"QLabel {{ background:{theme.alpha(color, 0.08)}; border:1px solid {theme.alpha(color, 0.28)}; "
+                     f"border-radius:6px; padding:8px 10px; }}")
     return lb
 
 
@@ -187,16 +232,37 @@ class ConnectionDialog(Dialog):
     def __init__(self, parent, conn=None, groups=(), has_password=False, new=False):
         self.new = new or conn is None
         self.conn = Connection.from_dict(conn.to_dict()) if conn else Connection()
-        super().__init__(parent, "Nova conexão" if self.new else "Editar conexão",
-                         "Os dados ficam em ~/.config/remotescope; as senhas, no chaveiro do sistema.", width=640)
+        super().__init__(parent, "Nova conexão" if self.new else "Editar conexão", "", width=660)
         c = self.conn
         self.password_changed = False
+
+        # cabeçalho: ícone do protocolo, nome e endereço (acompanham o que é digitado)
+        head = QHBoxLayout()
+        head.setSpacing(14)
+        self.h_icon = QLabel()
+        self.h_icon.setFixedSize(52, 52)
+        self.h_icon.setAlignment(Qt.AlignCenter)
+        self.h_icon.setStyleSheet(f"background:{theme.alpha(theme.ACCENT, 0.12)}; border:1px solid "
+                                  f"{theme.alpha(theme.ACCENT, 0.3)}; border-radius:12px;")
+        head.addWidget(self.h_icon)
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        self.h_title = QLabel()
+        self.h_title.setStyleSheet(f"font-size:14pt; font-weight:600; color:{theme.TITLE};")
+        col.addWidget(self.h_title)
+        self.h_sub = QLabel()
+        self.h_sub.setObjectName("Muted")
+        col.addWidget(self.h_sub)
+        head.addLayout(col, 1)
+        self.body.addLayout(head)
+
         self.tabs = QTabWidget()
         self.tabs.setObjectName("Form")
+        self.tabs.setIconSize(QSize(16, 16))
 
         # ---- básico
         w, f = _form()
-        self.name = QLineEdit(c.name)
+        self.name = _field(QLineEdit(c.name), "edit")
         self.name.setPlaceholderText("Ex.: Servidor da loja")
         self.group = QComboBox()
         self.group.setEditable(True)
@@ -204,22 +270,30 @@ class ConnectionDialog(Dialog):
         self.group.addItems(list(groups))
         self.group.setCurrentText(c.group)
         self.group.lineEdit().setPlaceholderText("Sem grupo")
+        self.group.setMinimumHeight(32)
         self.proto = QComboBox()
+        self.proto.setMinimumHeight(32)
         for p in PROTOCOLS:
             self.proto.addItem(proto_icon(p), f"{p}  —  {PROTO_DESC[p]}", p)
         self.proto.setCurrentIndex(PROTOCOLS.index(c.protocol))
-        self.host = QLineEdit(c.host)
+        self.host = _field(QLineEdit(c.host), "monitor")
         self.host.setPlaceholderText("IP ou nome (pode colar usuario@host:porta)")
         self.port = QSpinBox()
         self.port.setRange(0, 65535)
         self.port.setSpecialValueText("padrão")
         self.port.setValue(c.port if c.port and c.port != DEFAULT_PORT.get(c.protocol) else 0)
-        self.port.setFixedWidth(120)
-        self.user = QLineEdit(c.username)
-        self.domain = QLineEdit(c.domain)
-        self.domain.setPlaceholderText("opcional")
-        self.pw = QLineEdit()
+        self.port.setFixedWidth(110)
+        self.port.setMinimumHeight(32)
+        self.user = _field(QLineEdit(c.username), "user")
+        self.user.setPlaceholderText("nome de usuário")
+        self.domain = _field(QLineEdit(c.domain), "group")
+        self.domain.setPlaceholderText("opcional (ex.: EMPRESA)")
+        self.domain.setToolTip("Domínio do Windows (Active Directory). Deixe vazio para conta local.")
+        self.pw = _field(QLineEdit(), "lock")
         self.pw.setEchoMode(QLineEdit.Password)
+        self._eye = self.pw.addAction(icons.icon("eye", theme.MUTED, 16), QLineEdit.TrailingPosition)
+        self._eye.setToolTip("Mostrar a senha")
+        self._eye.triggered.connect(self._toggle_pw)
         self.pw.setPlaceholderText("•••••• (salva)" if has_password else "deixe em branco para perguntar ao conectar")
         self.pw.textEdited.connect(lambda _: setattr(self, "password_changed", True))
         self.save_pw = QCheckBox("Guardar a senha no chaveiro do sistema")
@@ -236,21 +310,25 @@ class ConnectionDialog(Dialog):
         hp.addWidget(self.host, 1)
         hp.addWidget(QLabel("Porta"))
         hp.addWidget(self.port)
+        _section(f, "Identificação", first=True)
         f.addRow("Nome", self.name)
         f.addRow("Grupo", self.group)
+        f.addRow("", self.fav)
+        _section(f, "Endereço")
         f.addRow("Protocolo", self.proto)
         f.addRow("Servidor", hp)
+        _section(f, "Login")
         f.addRow("Usuário", self.user)
         self.domain_lbl = QLabel("Domínio")
         f.addRow(self.domain_lbl, self.domain)
         f.addRow("Senha", self.pw)
         f.addRow("", self.save_pw)
-        f.addRow("", self.fav)
-        self.tabs.addTab(w, "Básico")
+        self.tabs.addTab(_page(w), icons.icon("edit", None, 16), "Básico")
 
         # ---- tela
         w, f = _form()
         self.res = QComboBox()
+        self.res.setMinimumHeight(32)
         self.res.setMaxVisibleItems(20)
         self._res_prev = 0
         self._fill_res(c.resolution or "auto")
@@ -259,13 +337,14 @@ class ConnectionDialog(Dialog):
                              ("15 bits", 15), ("8 bits", 8)], c.color_depth)
         self.scale = QCheckBox("Escalar a imagem para caber na aba (sem barras de rolagem)")
         self.scale.setChecked(c.scale)
+        _section(f, "Imagem", first=True)
         f.addRow("Resolução", self.res)
         self.depth_lbl = QLabel("Cores")
         f.addRow(self.depth_lbl, self.depth)
         f.addRow("", self.scale)
-        f.addRow("", _hint("Na resolução automática, o RDP acompanha o tamanho da aba ao redimensionar. "
-                           "O VNC sempre usa a resolução do computador remoto."))
-        self.tabs.addTab(w, "Tela")
+        f.addRow(_hint("Na resolução automática, o RDP acompanha o tamanho da aba ao redimensionar. "
+                       "O VNC sempre usa a resolução do computador remoto."))
+        self.tabs.addTab(_page(w), icons.icon("monitor", None, 16), "Tela")
 
         # ---- RDP
         w, f = _form()
@@ -280,6 +359,7 @@ class ConnectionDialog(Dialog):
         from ..core import deps as _dp
         pnames, pdefault = _dp.local_printers()
         self.printer = QComboBox()
+        self.printer.setMinimumHeight(32)
         self.printer.addItem("Todas as impressoras deste computador", "")
         self.printer.addItem("Só a impressora padrão" + (f" ({pdefault})" if pdefault else ""), "@default")
         for n in pnames:
@@ -288,6 +368,7 @@ class ConnectionDialog(Dialog):
             self.printer.addItem(f"{c.rdp_printer} (não encontrada agora)", c.rdp_printer)
         self.printer.setCurrentIndex(max(0, self.printer.findData(c.rdp_printer)))
         self.pdriver = QComboBox()
+        self.pdriver.setMinimumHeight(32)
         self.pdriver.setEditable(True)
         for t, v in (("Automático (padrão do FreeRDP)", ""), ("Microsoft PS Class Driver", "Microsoft PS Class Driver"),
                      ("Generic / Text Only (cupom, etiqueta)", "Generic / Text Only"),
@@ -306,15 +387,14 @@ class ConnectionDialog(Dialog):
         self.printers.toggled.connect(self.pdriver.setEnabled)
         if not pnames:
             self.printers.setToolTip("Nenhuma impressora encontrada no CUPS deste computador.")
-        self.folder = QLineEdit(c.rdp_share_folder)
+        self.folder = _field(QLineEdit(c.rdp_share_folder), "folder")
         self.folder.setPlaceholderText("nenhuma")
-        bf = btn("…", None, self._pick_folder)
-        bf.setFixedWidth(40)
+        bf = btn("Escolher…", None, self._pick_folder)
         hf = QHBoxLayout()
         hf.setSpacing(6)
         hf.addWidget(self.folder, 1)
         hf.addWidget(bf)
-        self.gw = QLineEdit(c.rdp_gateway)
+        self.gw = _field(QLineEdit(c.rdp_gateway), None)
         self.gw.setPlaceholderText("opcional (Gateway de Área de Trabalho Remota)")
         self.net = _combo([("Automática", "auto"), ("Rede local (LAN)", "lan"), ("Banda larga", "broadband"),
                            ("Conexão lenta", "modem")], c.rdp_quality)
@@ -323,21 +403,24 @@ class ConnectionDialog(Dialog):
         sysk = FROM_SYSTEM.get(_deps.system_keyboard(), "")
         auto_txt = "Igual ao deste computador" + (f" ({KEYBOARDS[sysk][2]})" if sysk else "")
         self.kbd = _combo([(auto_txt, "auto")] + [(v[2], k) for k, v in KEYBOARDS.items()], c.rdp_keyboard)
-        self.extra = QLineEdit(c.rdp_extra)
+        self.extra = _field(QLineEdit(c.rdp_extra), "settings")
         self.extra.setPlaceholderText("argumentos extras do FreeRDP, ex.: /kbd:layout:0x416")
-        f.addRow("Som", self.sound)
+        _section(f, "Som", first=True)
+        f.addRow("Áudio", self.sound)
         f.addRow("", self.mic)
+        _section(f, "Compartilhar com o Windows")
         f.addRow("", self.clip)
+        f.addRow("Pasta", hf)
         f.addRow("", self.printers)
         f.addRow("Impressora", self.printer)
         f.addRow("Driver no Windows", self.pdriver)
-        f.addRow("Pasta compartilhada", hf)
-        f.addRow("Gateway", self.gw)
+        _section(f, "Conexão")
         f.addRow("Qualidade de rede", self.net)
         f.addRow("Teclado", self.kbd)
+        f.addRow("Gateway", self.gw)
         f.addRow("Avançado", self.extra)
-        self.rdp_tab = w
-        self.tabs.addTab(w, "RDP")
+        self.rdp_tab = _page(w)
+        self.tabs.addTab(self.rdp_tab, proto_icon("RDP"), "RDP")
 
         # ---- VNC
         w, f = _form()
@@ -347,34 +430,35 @@ class ConnectionDialog(Dialog):
         self.vview.setChecked(c.vnc_view_only)
         self.vshared = QCheckBox("Sessão compartilhada (não derruba outros clientes conectados)")
         self.vshared.setChecked(c.vnc_shared)
+        _section(f, "Imagem e controle", first=True)
         f.addRow("Qualidade", self.vq)
         f.addRow("", self.vview)
         f.addRow("", self.vshared)
-        f.addRow("", _hint("Porta: 5900 + número do display. Ex.: servidor:1 = porta 5901. "
-                           "Autenticações aceitas: sem senha, senha VNC e VeNCrypt (TLS/X509). Criptografia em Segurança."))
-        self.vnc_tab = w
-        self.tabs.addTab(w, "VNC")
+        f.addRow(_hint("Porta: 5900 + número do display. Ex.: servidor:1 = porta 5901. "
+                       "Autenticações aceitas: sem senha, senha VNC e VeNCrypt (TLS/X509). Criptografia em Segurança."))
+        self.vnc_tab = _page(w)
+        self.tabs.addTab(self.vnc_tab, proto_icon("VNC"), "VNC")
 
         # ---- SSH
         w, f = _form()
-        self.key = QLineEdit(c.ssh_key)
+        self.key = _field(QLineEdit(c.ssh_key), "keys")
         self.key.setPlaceholderText("padrão do ssh (~/.ssh/id_*)")
-        bk = btn("…", None, self._pick_key)
-        bk.setFixedWidth(40)
+        bk = btn("Escolher…", None, self._pick_key)
         hk = QHBoxLayout()
         hk.setSpacing(6)
         hk.addWidget(self.key, 1)
         hk.addWidget(bk)
-        self.cmd = QLineEdit(c.ssh_command)
+        self.cmd = _field(QLineEdit(c.ssh_command), "play")
         self.cmd.setPlaceholderText("opcional, ex.: htop")
         self.x11fwd = QCheckBox("Encaminhar X11 (-X)")
         self.x11fwd.setChecked(c.ssh_x11)
+        _section(f, "Login e terminal", first=True)
         f.addRow("Chave privada", hk)
         f.addRow("Comando ao entrar", self.cmd)
         f.addRow("", self.x11fwd)
-        f.addRow("", _hint("A senha do SSH é digitada no próprio terminal. Para entrar sem senha, use chave."))
-        self.ssh_tab = w
-        self.tabs.addTab(w, "SSH")
+        f.addRow(_hint("A senha do SSH é digitada no próprio terminal. Para entrar sem senha, use chave."))
+        self.ssh_tab = _page(w)
+        self.tabs.addTab(self.ssh_tab, proto_icon("SSH"), "SSH")
 
         # ---- segurança
         sec_page = QWidget()
@@ -394,7 +478,7 @@ class ConnectionDialog(Dialog):
         self.cert = _combo([("Confiar no 1º uso, avisar se mudar", "tofu"),
                             ("Recusar certificados não confiáveis", "deny"),
                             ("Ignorar (aceitar qualquer certificado)", "ignore")], cert_now)
-        self.fp = QLineEdit(c.rdp_cert_fingerprint)
+        self.fp = _field(QLineEdit(c.rdp_cert_fingerprint), "lock")
         self.fp.setPlaceholderText("opcional: fixa o certificado (SHA-256)")
         self.krb = QCheckBox("Permitir Kerberos (domínio Active Directory)")
         self.krb.setToolTip("Desligado, o login usa NTLM direto e conecta mais rápido fora de domínio.")
@@ -402,17 +486,19 @@ class ConnectionDialog(Dialog):
         self.radmin = QCheckBox("Restricted Admin (não envia a senha ao servidor)")
         self.radmin.setToolTip("Exige que o modo esteja habilitado no Windows e um usuário administrador.")
         self.radmin.setChecked(c.rdp_restricted_admin)
+        _section(f, "Criptografia", first=True)
         f.addRow("Protocolo de segurança", self.sec)
         f.addRow("Versão do TLS", self.tls_min)
         f.addRow("Nível de segurança TLS", self.seclevel)
+        _section(f, "Certificado do servidor")
         f.addRow("Certificado", self.cert)
         f.addRow("Impressão digital", self.fp)
+        self.cert_warn = _hint("Ignorar o certificado permite que alguém na rede se passe pelo servidor. "
+                               "Use só em rede de confiança.", "error")
+        f.addRow(self.cert_warn)
+        _section(f, "Login")
         f.addRow("", self.krb)
         f.addRow("", self.radmin)
-        self.cert_warn = _hint("⚠  Ignorar o certificado permite que alguém na rede se passe pelo servidor. "
-                               "Use só em rede de confiança.")
-        self.cert_warn.setStyleSheet(f"color:{theme.ERROR};")
-        f.addRow("", self.cert_warn)
         self.cert.currentIndexChanged.connect(lambda _: self.cert_warn.setVisible(self.cert.currentData() == "ignore"))
         self.cert_warn.setVisible(cert_now == "ignore")
         self.sec_rdp = w
@@ -426,20 +512,21 @@ class ConnectionDialog(Dialog):
                            c.vnc_tls_min)
         self.vverify = QCheckBox("Verificar o certificado X509 do servidor")
         self.vverify.setChecked(c.vnc_verify_cert)
-        self.vca = QLineEdit(c.vnc_ca_file)
+        self.vca = _field(QLineEdit(c.vnc_ca_file), "lock")
         self.vca.setPlaceholderText("CA do servidor (.pem); vazio = certificados do sistema")
-        bca = btn("…", None, lambda: self._pick_file(self.vca, "Certificado da CA", "Certificados (*.pem *.crt)"))
-        bca.setFixedWidth(40)
+        bca = btn("Escolher…", None, lambda: self._pick_file(self.vca, "Certificado da CA", "Certificados (*.pem *.crt)"))
         hca = QHBoxLayout()
         hca.setSpacing(6)
         hca.addWidget(self.vca, 1)
         hca.addWidget(bca)
+        _section(f, "Criptografia", first=True)
         f.addRow("Criptografia", self.venc)
         f.addRow("Versão do TLS", self.vtls)
+        _section(f, "Certificado do servidor")
         f.addRow("", self.vverify)
         f.addRow("CA", hca)
-        f.addRow("", _hint("A senha VNC sem TLS trafega só como desafio, mas a imagem e o teclado vão sem "
-                           "criptografia. Para acesso pela internet, use TLS ou um túnel SSH."))
+        f.addRow(_hint("A senha VNC sem TLS trafega só como desafio, mas a imagem e o teclado vão sem "
+                           "criptografia. Para acesso pela internet, use TLS ou um túnel SSH.", "warn"))
         self.sec_vnc = w
         sl.addWidget(w)
         # SSH
@@ -452,48 +539,51 @@ class ConnectionDialog(Dialog):
         self.keyonly.setChecked(c.ssh_key_only)
         self.agent = QCheckBox("Encaminhar o agente SSH (-A) — só para servidores de confiança")
         self.agent.setChecked(c.ssh_agent_forward)
-        self.jump = QLineEdit(c.ssh_jump)
+        self.jump = _field(QLineEdit(c.ssh_jump), None)
         self.jump.setPlaceholderText("opcional: usuario@bastiao:22 (ProxyJump)")
+        _section(f, "Servidor", first=True)
         f.addRow("Chave do servidor", self.hostkey)
         f.addRow("Servidor intermediário", self.jump)
+        _section(f, "Login")
         f.addRow("", self.keyonly)
         f.addRow("", self.agent)
         self.sec_ssh = w
         sl.addWidget(w)
         sl.addStretch(1)
-        self.tabs.addTab(sec_page, "Segurança")
+        self.tabs.addTab(_page(sec_page), icons.icon("lock", None, 16), "Segurança")
 
         # ---- rede: túnel, Wake-on-LAN e status
         w, f = _form()
-        self.tunnel = QLineEdit(c.tunnel)
+        self.tunnel = _field(QLineEdit(c.tunnel), None)
         self.tunnel.setPlaceholderText("opcional: usuario@servidor-ssh:22 (RDP/VNC passam por ele)")
-        self.tkey = QLineEdit(c.tunnel_key)
+        self.tkey = _field(QLineEdit(c.tunnel_key), "keys")
         self.tkey.setPlaceholderText("chave do túnel (vazio = padrão do ssh / agente)")
-        self.btk = btn("…", None, lambda: self._pick_file(self.tkey, "Chave privada do túnel", "Todos (*)"))
-        self.btk.setFixedWidth(40)
+        self.btk = btn("Escolher…", None, lambda: self._pick_file(self.tkey, "Chave privada do túnel", "Todos (*)"))
         htk = QHBoxLayout()
         htk.setSpacing(6)
         htk.addWidget(self.tkey, 1)
         htk.addWidget(self.btk)
-        self.tun_lbl = QLabel("Túnel SSH")
+        self.tun_lbl = QLabel("Servidor SSH")
         self.tkey_lbl = QLabel("Chave do túnel")
+        self.tun_sec = _section(f, "Túnel SSH", first=True)
         f.addRow(self.tun_lbl, self.tunnel)
         f.addRow(self.tkey_lbl, htk)
         self.tun_hint = _hint("Com túnel, a porta do RDP/VNC não precisa ficar aberta na internet: só a do SSH.")
-        f.addRow("", self.tun_hint)
-        self.mac = QLineEdit(c.wol_mac)
+        f.addRow(self.tun_hint)
+        self.mac = _field(QLineEdit(c.wol_mac), "power")
         self.mac.setPlaceholderText("AA:BB:CC:DD:EE:FF")
         bmac = btn("Descobrir", None, self._find_mac, "Lê o MAC pela rede local (o computador precisa estar ligado)")
         hm = QHBoxLayout()
         hm.setSpacing(6)
         hm.addWidget(self.mac, 1)
         hm.addWidget(bmac)
-        self.bcast = QLineEdit(c.wol_broadcast)
+        self.bcast = _field(QLineEdit(c.wol_broadcast), None)
         self.bcast.setPlaceholderText("255.255.255.255 (padrão)")
         self.wport = QSpinBox()
         self.wport.setRange(1, 65535)
         self.wport.setValue(c.wol_port or 9)
         self.wport.setFixedWidth(110)
+        self.wport.setMinimumHeight(32)
         hb = QHBoxLayout()
         hb.setSpacing(8)
         hb.addWidget(self.bcast, 1)
@@ -501,22 +591,30 @@ class ConnectionDialog(Dialog):
         hb.addWidget(self.wport)
         self.wauto = QCheckBox("Ligar automaticamente ao conectar, se estiver offline")
         self.wauto.setChecked(c.wol_auto)
-        f.addRow("Wake-on-LAN (MAC)", hm)
-        f.addRow("Broadcast", hb)
-        f.addRow("", self.wauto)
-        self.mon = QCheckBox("Mostrar se está Online, Instável ou Offline na lista")
-        self.mon.setChecked(c.monitor)
-        f.addRow("Status", self.mon)
+        self.wol_sec = _section(f, "Ligar pela rede (Wake-on-LAN)")
+        f.addRow("Endereço MAC", hm)
         self.mac_msg = QLabel()
         self.mac_msg.setObjectName("Muted")
         self.mac_msg.setWordWrap(True)
+        self.mac_msg.hide()
         f.addRow("", self.mac_msg)
-        self.tabs.addTab(w, "Rede")
+        f.addRow("Broadcast", hb)
+        f.addRow("", self.wauto)
+        _section(f, "Status na lista")
+        self.mon = QCheckBox("Mostrar se está Online, Instável ou Offline na lista")
+        self.mon.setChecked(c.monitor)
+        f.addRow("", self.mon)
+        self.net_tab = _page(w)
+        self.tabs.addTab(self.net_tab, icons.icon("all", None, 16), "Rede")
 
         # ---- notas
         self.notes = QPlainTextEdit(c.notes)
-        self.notes.setPlaceholderText("Anotações livres sobre esta conexão")
-        self.tabs.addTab(self.notes, "Notas")
+        self.notes.setPlaceholderText("Anotações livres sobre esta conexão: ramal, quem atende, horários…")
+        nw = QWidget()
+        nl = QVBoxLayout(nw)
+        nl.setContentsMargins(20, 14, 20, 16)
+        nl.addWidget(self.notes)
+        self.tabs.addTab(nw, icons.icon("list", None, 16), "Notas")
 
         self.body.addWidget(self.tabs)
         self.err = QLabel()
@@ -528,8 +626,11 @@ class ConnectionDialog(Dialog):
         self.b_ok.setDefault(True)
         self.proto.currentIndexChanged.connect(self._proto_changed)
         self.host.editingFinished.connect(self._parse_host)
+        for e in (self.name, self.host):
+            e.textChanged.connect(self._update_head)
+        self.port.valueChanged.connect(self._update_head)
         self._proto_changed()
-        self.resize(700, 620)
+        self.resize(720, 740)
 
     def _proto_changed(self):
         p = self.proto.currentData()
@@ -540,12 +641,29 @@ class ConnectionDialog(Dialog):
         self.sec_ssh.setVisible(p == "SSH")
         for wdg in (self.tunnel, self.tkey, self.btk, self.tun_lbl, self.tkey_lbl, self.tun_hint):
             wdg.setVisible(p != "SSH")
+        self.tun_sec.setVisible(p != "SSH")
         self.domain.setVisible(p == "RDP")
         self.domain_lbl.setVisible(p == "RDP")
         self.depth.setVisible(p == "RDP")
         self.depth_lbl.setVisible(p == "RDP")
         self.tabs.setTabVisible(1, p != "SSH")
         self.port.setToolTip(f"Padrão: {DEFAULT_PORT[p]}")
+        self._update_head()
+
+    def _update_head(self, *_):
+        p = self.proto.currentData()
+        self.h_icon.setPixmap(proto_pixmap(p, 30))
+        host = self.host.text().strip()
+        port = self.port.value()
+        addr = (f"{host}:{port}" if port else host) if host else "sem servidor"
+        name = self.name.text().strip()
+        self.h_title.setText(name or host or ("Nova conexão" if self.new else "Sem nome"))
+        self.h_sub.setText(f"{p}  ·  {addr}")
+
+    def _toggle_pw(self):
+        show = self.pw.echoMode() == QLineEdit.Password
+        self.pw.setEchoMode(QLineEdit.Normal if show else QLineEdit.Password)
+        self._eye.setToolTip("Esconder a senha" if show else "Mostrar a senha")
 
     def _parse_host(self):
         t = self.host.text().strip()
@@ -567,8 +685,10 @@ class ConnectionDialog(Dialog):
         from ..core import wol
         host = self.host.text().strip()
         if not host:
+            self.mac_msg.show()
             self.mac_msg.setText("Informe o servidor primeiro (aba Básico).")
             return
+        self.mac_msg.show()
         self.mac_msg.setText("Procurando…")
         QApplication_process()
         m = wol.mac_from_arp(host)
@@ -660,7 +780,7 @@ class ConnectionDialog(Dialog):
             if not nm:
                 self.err.setText("Endereço MAC inválido. Use o formato AA:BB:CC:DD:EE:FF.")
                 self.err.show()
-                self.tabs.setCurrentWidget(self.mac.parentWidget())
+                self.tabs.setCurrentWidget(self.net_tab)
                 return
             mac = nm
         c.wol_mac = mac
@@ -677,46 +797,111 @@ class ConnectionDialog(Dialog):
 
 
 class PasswordDialog(Dialog):
+    """Acesso à sessão: cabeçalho com a conexão, aviso (se houver) e Usuário / Domínio (RDP) / Senha."""
+
     def __init__(self, parent, conn, reason=""):
-        super().__init__(parent, "Senha", f"{conn.protocol} · {conn.title()}", width=460)
-        row = QHBoxLayout()
-        row.setSpacing(14)
+        super().__init__(parent, f"Entrar em {conn.title()}", "", width=440)
+        self.conn = conn
+        self.setObjectName("LoginDialog")
+        rdp = conn.protocol == "RDP"
+
+        # cabeçalho: ícone do protocolo num quadrado, nome e endereço
+        head = QHBoxLayout()
+        head.setSpacing(14)
         ic = QLabel()
-        ic.setPixmap(proto_pixmap(conn.protocol, 44))
-        row.addWidget(ic, 0, Qt.AlignTop)
+        ic.setPixmap(proto_pixmap(conn.protocol, 30))
+        ic.setFixedSize(52, 52)
+        ic.setAlignment(Qt.AlignCenter)
+        ic.setStyleSheet(f"background:{theme.alpha(theme.ACCENT, 0.12)}; border:1px solid "
+                         f"{theme.alpha(theme.ACCENT, 0.3)}; border-radius:12px;")
+        head.addWidget(ic, 0, Qt.AlignTop)
         col = QVBoxLayout()
-        col.setSpacing(8)
+        col.setSpacing(2)
+        name = QLabel(conn.title())
+        name.setStyleSheet(f"font-size:14pt; font-weight:600; color:{theme.TITLE};")
+        col.addWidget(name)
+        addr = QLabel(f"{conn.protocol}  ·  {conn.address()}")
+        addr.setObjectName("Muted")
+        col.addWidget(addr)
+        col.addStretch(1)
+        head.addLayout(col, 1)
+        self.body.addLayout(head)
+
         if reason:
-            r = QLabel(reason)
-            r.setWordWrap(True)
-            r.setStyleSheet(f"color:{theme.WARN};" if "incorret" in reason.lower() else "")
-            col.addWidget(r)
-        if conn.username or conn.protocol == "RDP":
-            self.user = QLineEdit(conn.username)
-            self.user.setPlaceholderText("Usuário")
-            col.addWidget(self.user)
-        else:
-            self.user = None
-        self.pw = QLineEdit()
+            bad = "incorret" in reason.lower()
+            color = theme.ERROR if bad else theme.WARN
+            box = QLabel(("✕  " if bad else "⚠  ") + reason)
+            box.setWordWrap(True)
+            box.setStyleSheet(f"color:{color}; background:{theme.alpha(color, 0.12)}; border:1px solid "
+                              f"{theme.alpha(color, 0.4)}; border-radius:6px; padding:8px 10px;")
+            self.body.addWidget(box)
+
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(10)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+
+        def field(text, placeholder, ico):
+            e = QLineEdit(text)
+            e.setPlaceholderText(placeholder)
+            e.setMinimumHeight(32)
+            e.addAction(icons.icon(ico, theme.MUTED, 16), QLineEdit.LeadingPosition)
+            return e
+
+        self.user = self.domain = None
+        if conn.username or rdp:
+            self.user = field(conn.username, "nome de usuário", "user")
+            form.addRow("Usuário", self.user)
+        if rdp:
+            self.domain = field(conn.domain, "opcional (ex.: EMPRESA)", "group")
+            self.domain.setToolTip("Domínio do Windows (Active Directory). Deixe vazio para conta local.")
+            form.addRow("Domínio", self.domain)
+            # "DOMINIO\usuario" ou "usuario@dominio" digitado no usuário vai para o campo Domínio
+            self.user.editingFinished.connect(self._split_user)
+        self.pw = field("", "senha", "lock")
         self.pw.setEchoMode(QLineEdit.Password)
-        self.pw.setPlaceholderText("Senha")
-        col.addWidget(self.pw)
-        self.remember = QCheckBox("Lembrar a senha (chaveiro do sistema)")
+        self._eye = self.pw.addAction(icons.icon("eye", theme.MUTED, 16), QLineEdit.TrailingPosition)
+        self._eye.setToolTip("Mostrar a senha")
+        self._eye.triggered.connect(self._toggle_pw)
+        form.addRow("Senha", self.pw)
+        self.body.addLayout(form)
+
+        self.remember = QCheckBox("Lembrar a senha no chaveiro do sistema")
         self.remember.setEnabled(secrets.available() and _keyring_on())
         self.remember.setVisible(_keyring_on())  # desligado nas Configurações: nem oferece
-        col.addWidget(self.remember)
-        row.addLayout(col, 1)
-        self.body.addLayout(row)
+        self.body.addWidget(self.remember)
+
         self.add_button("Cancelar", "cancel", self.reject)
         self.add_button("Conectar", "green", self.accept).setDefault(True)
         (self.pw if not self.user or self.user.text() else self.user).setFocus()
 
+    def _split_user(self):
+        t = self.user.text().strip()
+        if "\\" in t:
+            d, u = t.split("\\", 1)
+        elif t.count("@") == 1 and "." not in t.split("@")[1]:
+            u, d = t.split("@", 1)  # usuario@EMPRESA (sem ponto; usuario@empresa.com fica como está)
+        else:
+            return
+        if d and u:
+            self.user.setText(u)
+            self.domain.setText(d)
+
+    def _toggle_pw(self):
+        show = self.pw.echoMode() == QLineEdit.Password
+        self.pw.setEchoMode(QLineEdit.Normal if show else QLineEdit.Password)
+        self._eye.setToolTip("Esconder a senha" if show else "Mostrar a senha")
+
 
 def ask_password(parent, conn, reason=""):
-    """Retorna (senha, lembrar) ou None. Atualiza o usuário da conexão se for alterado."""
+    """Retorna (senha, lembrar) ou None. Atualiza o usuário e o domínio da conexão se forem alterados."""
     d = PasswordDialog(parent, conn, reason)
     if d.exec() != QDialog.Accepted:
         return None
+    if d.domain is not None:
+        d._split_user()
+        conn.domain = d.domain.text().strip()
     if d.user is not None:
         conn.username = d.user.text().strip()
     return d.pw.text(), d.remember.isChecked()
