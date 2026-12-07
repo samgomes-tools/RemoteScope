@@ -2462,6 +2462,9 @@ class ConnectionsPage(QWidget):
             if val == CUSTOM:
                 m.addAction(text, self._custom_resolution)
                 continue
+            if val == "auto" and cur == "auto":
+                # já está em automática: clicar de novo força um novo ajuste ao tamanho da aba
+                text += "  (reajustar agora)"
             a = m.addAction(text, lambda v=val: self.set_resolution(v))
             a.setCheckable(True)
             a.setChecked(val == cur)
@@ -2477,8 +2480,20 @@ class ConnectionsPage(QWidget):
             self.set_resolution(v)
 
     def set_resolution(self, val):
+        """Troca a resolução da sessão RDP (reconecta). Escolher "automática" de novo, quando já está nela, força um
+        novo ajuste: às vezes a tela não acompanha o tamanho da aba e antes era preciso trocar e destrocar."""
         s = self.current_session()
-        if not s or s.proto != "RDP" or s.conn.resolution == val:
+        if not s or s.proto != "RDP" or (s.conn.resolution == val and val != "auto"):
+            return
+        if s.conn.resolution == val:
+            s.conn.rdp_server_size = ""
+            s.fallback_size = None
+            s.frozen = None
+            if self.store.is_saved(s.conn):
+                self.store.update(s.conn)
+            self.log.emit("info", f"RDP {s.conn.title()}: reajustando a tela ao tamanho da aba")
+            self.window().flash("Reajustando a tela ao tamanho da aba…")
+            s._start_engine()
             return
         s.conn.resolution = val
         s.conn.rdp_server_size = ""
