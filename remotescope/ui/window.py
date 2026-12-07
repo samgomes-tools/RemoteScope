@@ -4,7 +4,7 @@ import os
 import threading
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMainWindow, QStatusBar, QToolButton, QVBoxLayout, QWidget
 
@@ -75,7 +75,8 @@ class MainWindow(QMainWindow):
         self.ver = QLabel(f"RemoteScope {VERSION}")
         self.ver.setObjectName("Muted")
         self.ver.setTextFormat(Qt.RichText)
-        self.ver.linkActivated.connect(self.open_url)
+        self.ver.linkActivated.connect(
+            lambda url: self.show_update() if getattr(self, "_update_info", None) else self.open_url(url))
         sb.addPermanentWidget(self.ver)
         self.setStatusBar(sb)
         self._flash = None
@@ -282,6 +283,32 @@ class MainWindow(QMainWindow):
         else:
             self.showMaximized() if getattr(self, "_was_max", False) else self.showNormal()
 
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QEvent.WindowStateChange:
+            # o gerenciador de janelas pode tirar a janela da tela cheia sozinho (restaurar depois de minimizar,
+            # atalhos ou menu da janela do KDE): confere logo depois, quando o estado já assentou
+            QTimer.singleShot(400, self._check_fullscreen)
+
+    def _check_fullscreen(self):
+        pc = self.p_conn
+        if self.isMinimized():
+            return
+        if self.isFullScreen():
+            self._restore_full = False
+            return
+        if not pc.fullscreen:
+            return
+        if getattr(self, "_restore_full", False):
+            # voltou de "Minimizar" na barra da tela cheia: retoma a tela cheia, como prometido
+            self._restore_full = False
+            self.showFullScreen()
+            QTimer.singleShot(300, pc.reposition_floatbar)
+            return
+        # saiu da tela cheia por fora do app: mostra a barra de opções e as abas de novo
+        pc.fullscreen_lost()
+        self.statusBar().setVisible(True)
+
     def move_to_screen(self, sc):
         """Leva a janela (em tela cheia) para outro monitor."""
         full = self.isFullScreen()
@@ -354,21 +381,43 @@ class MainWindow(QMainWindow):
             self._update_info = info
             self.ver.setText(f"RemoteScope {VERSION} &nbsp;<a href='{html.escape(info['url'])}' "
                              f"style='color:{theme.ACCENT}'>nova versão {html.escape(info['version'])}</a>")
-            self.ver.setToolTip("Clique para abrir a página da versão no GitHub")
+            self.ver.setToolTip("Clique para atualizar")
             self.show_banner(f"O RemoteScope {html.escape(info['version'])} está disponível "
-                             f"(você usa a {VERSION}).", "Ver no GitHub",
-                             lambda: (self.open_url(info["url"]), self.hide_banner()))
-            if manual and ask(self, "Atualização disponível",
-                              f"O RemoteScope {info['version']} está disponível. Você usa a {VERSION}.",
-                              "Abrir no GitHub", "Agora não", kind="info",
-                              details=info["notes"][:1500] or None):
-                self.open_url(info["url"])
+                             f"(você usa a {VERSION}).", "Atualizar…", lambda: self.show_update(info))
+            if manual:
+                self.show_update(info)
         elif manual:
             if info is None:
                 message(self, "Verificar atualizações", "Ainda não há versão publicada no GitHub.", "info")
             else:
                 message(self, "Verificar atualizações",
                         f"Você já está usando a versão mais nova ({VERSION}).", "info")
+
+    def show_update(self, info=None):
+        from .updater import UpdateDialog
+        info = info or getattr(self, "_update_info", None)
+        if info:
+            UpdateDialog(self, info).exec()
+
+    def restart_app(self, target):
+        """Fecha (desconectando as sessões, com a confirmação de sempre) e abre o AppImage novo."""
+        self._restart_target = target
+        if not self.close():
+            self._restart_target = None
+
+    def _spawn_restart(self):
+        import subprocess
+        target = getattr(self, "_restart_target", None)
+        if not target:
+            return
+        env = paths.clean_env()
+        for k in ("APPIMAGE", "APPDIR", "ARGV0", "OWD"):
+            env.pop(k, None)
+        try:
+            subprocess.Popen([target], env=env, cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
 
     # ------------------------------------------------------------ importar
     def import_remmina(self):
@@ -491,3 +540,4 @@ class MainWindow(QMainWindow):
         self.p_conn.close_all()
         self.p_conn.monitor.stop()
         ev.accept()
+        self._spawn_restart()

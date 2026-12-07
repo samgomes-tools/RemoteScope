@@ -1271,6 +1271,7 @@ class FloatBar(QWidget):
         win = self.page.window()
         self.expanded = False
         self.place()
+        win._restore_full = True
         win.setWindowState(win.windowState() | Qt.WindowMinimized)
 
     def _res_menu(self):
@@ -2400,6 +2401,20 @@ class ConnectionsPage(QWidget):
             QTimer.singleShot(250, self.floatbar.start)
         else:
             self.floatbar.stop()
+        if s:
+            QTimer.singleShot(300, s.focus_remote)
+
+    def fullscreen_lost(self):
+        """A janela saiu da tela cheia sem passar pelo app: volta a interface normal sem mexer na janela."""
+        if not self.fullscreen:
+            return
+        self.fullscreen = False
+        self.toolbar_w.setVisible(True)
+        self.tabs.tabBar().setVisible(True)
+        if self.floatbar:
+            self.floatbar.stop()
+        self._update_tools()
+        s = self.current_session()
         if s:
             QTimer.singleShot(300, s.focus_remote)
 

@@ -565,3 +565,38 @@ def test_clipcopy_shows_without_destination(tmp_path, monkeypatch):
     finally:
         r.kill()
     assert w.visible() and t.state == "done" and not t.destination
+
+
+def test_self_update_download_and_install(tmp_path):
+    import hashlib
+    from remotescope.core import update
+    new = b"\x7fELF" + os.urandom(300_000)
+    src = tmp_path / "srv" / "RemoteScope-9.9.9-x86_64.AppImage"
+    src.parent.mkdir()
+    src.write_bytes(new)
+    target = tmp_path / "apps" / "RemoteScope.AppImage"
+    target.parent.mkdir()
+    target.write_bytes(b"\x7fELF velho")
+    target.chmod(0o755)
+    info = {"download": src.as_uri(), "size": len(new), "sha256": hashlib.sha256(new).hexdigest()}
+    assert update.appimage_path({"APPIMAGE": str(target)}) == str(target)
+    assert update.appimage_path({}) == ""
+    assert update.self_update_problem(info, "") and update.self_update_problem({}, str(target))
+    assert update.self_update_problem(info, str(target)) == ""
+    seen = []
+    path = update.download(info, str(target), lambda d, t: seen.append((d, t)))
+    assert seen[-1] == (len(new), len(new)) and target.read_bytes() == b"\x7fELF velho"
+    update.install(path, str(target))
+    assert target.read_bytes() == new and os.access(target, os.X_OK)
+    assert not os.path.exists(path)
+    # SHA-256 diferente, tamanho errado, arquivo que não é executável e cancelamento: nada muda
+    for bad in ({"sha256": "0" * 64}, {"size": 5}):
+        with pytest.raises(OSError):
+            update.download({**info, **bad}, str(target))
+    src.write_bytes(b"<html>erro</html>")
+    with pytest.raises(OSError):
+        update.download({"download": src.as_uri()}, str(target))
+    src.write_bytes(new)
+    with pytest.raises(update.Cancelled):
+        update.download(info, str(target), cancel=lambda: True)
+    assert not os.path.exists(str(target) + ".download") and target.read_bytes() == new

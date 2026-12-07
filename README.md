@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.3-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.4-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -98,7 +98,8 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 
 ### Atualizações
 - Ao abrir, o app consulta a **última versão publicada no GitHub** (no máximo uma vez por dia, em segundo plano).
-- Se houver versão nova, aparece um aviso no topo com o botão **Ver no GitHub** e um link na barra de status.
+- Se houver versão nova, aparece um aviso no topo com o botão **Atualizar…** e um link na barra de status.
+- **Atualização automática (AppImage):** o botão **Atualizar agora** baixa o AppImage novo, confere o tamanho e o SHA-256 publicados no GitHub e troca o arquivo no mesmo lugar (atalhos continuam funcionando). Depois é só clicar em **Reiniciar agora**. Se a pasta do AppImage não puder ser gravada, o app indica a página do GitHub.
 - O botão **Verificar agora** fica em **Configurações → Geral**, junto da opção que liga ou desliga a verificação automática (e também em **Configurações → Sobre**).
 
 ### Diagnóstico e configurações
@@ -195,11 +196,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.6.3-x86_64.AppImage
+chmod +x RemoteScope-2.6.4-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.6.3-x86_64.AppImage
+./RemoteScope-2.6.4-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -342,7 +343,7 @@ RemoteScope/
 python3 -m pytest tests
 ```
 
-São 31 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+São 33 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
 cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup, verificação de atualizações e acompanhamento da cópia do Windows;
 `tests/test_ui.py` abre a janela principal e os diálogos.
 
@@ -361,6 +362,10 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ---
 
 ## Histórico de versões
+
+### 2.6.4
+- **Atualização automática:** o app baixa e instala a versão nova do GitHub e reinicia com um clique.
+- **Tela cheia:** corrigido o caso em que, ao sair da tela cheia, a barra de opções e as abas sumiam e ficava só a área de trabalho remota. Depois de **Minimizar**, a janela volta em tela cheia.
 
 ### 2.6.3
 - **Tela de acesso repaginada:** cabeçalho com a conexão, campo **Domínio** no RDP (aceita também `DOMINIO\usuario` no usuário) e botão para mostrar a senha.
