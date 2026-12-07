@@ -80,7 +80,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ### Sessões
 - **Abas** para várias sessões ao mesmo tempo, de protocolos diferentes.
 - **Mosaico**: várias sessões lado a lado, com status e botões em cada bloco; *Conectar todas* pelo clique direito num grupo.
-- **Tela cheia** com barra flutuante compacta (trocar de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, sair, desconectar).
+- **Tela cheia** com barra flutuante compacta (trocar de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, minimizar, sair, desconectar).
 - **Resolução automática** que acompanha o tamanho da janela; se o servidor não muda de resolução, a imagem é escalada. Resoluções fixas e personalizadas.
 - **Escalar** entre “ajustar à janela” e “tamanho real” sem reconectar.
 - **Captura do teclado**: atalhos vão para o computador remoto e o foco volta sozinho à sessão; layout ABNT2 no Windows remoto.

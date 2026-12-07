@@ -12,7 +12,7 @@ SYSTEM = {"plus": "list-add", "edit": "document-edit", "copy": "edit-copy", "del
           "keys": "preferences-desktop-keyboard", "folder": "folder-remote", "eject": "network-disconnect",
           "grid": "view-list-icons", "power": "system-shutdown", "play": "network-connect", "star": "emblem-favorite",
           "refresh": "view-refresh", "info": "help-about", "up": "go-up", "home": "go-home",
-          "newfolder": "folder-new", "monitor": "video-display", "search": "edit-find", "pin": "window-pin",
+          "newfolder": "folder-new", "monitor": "video-display", "search": "edit-find", "pin": "window-pin", "minimize": "window-minimize",
           "menu": "application-menu", "settings": "configure", "diag": "tools-report-bug",
           "all": "network-workgroup", "recent": "document-open-recent", "group": "folder", "close": "tab-close", "list": "view-list-details", "back": "go-previous"}
 
@@ -111,6 +111,8 @@ def _draw(name, p, s):
         p.drawEllipse(R(5.5, 1.8, 5, 5))
         poly((6.4, 6.4), (5.2, 10), (10.8, 10), (9.6, 6.4))
         poly((8, 10), (8, 14.5))
+    elif name == "minimize":
+        poly((3.5, 11.5), (12.5, 11.5))
     elif name == "menu":
         poly((2.5, 4), (13.5, 4)); poly((2.5, 8), (13.5, 8)); poly((2.5, 12), (13.5, 12))
     elif name == "close":

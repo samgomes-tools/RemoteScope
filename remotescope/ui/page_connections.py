@@ -1099,6 +1099,7 @@ class FloatBar(QWidget):
         self.b_mon.menu().aboutToShow.connect(self._fill_monitors)
         lay.addWidget(self._sep())
         self.b_pin = ib("pin", "Fixar a barra (não esconder sozinha)", self._pin, True)
+        self.b_min = ib("minimize", "Minimizar (a sessão continua conectada; volta em tela cheia)", self._minimize)
         self.b_exit = ib("fullscreen", "Sair da tela cheia (Ctrl+Alt+Enter)", page.toggle_fullscreen)
         self.b_disc = ib("eject", "Desconectar (encerrar a sessão)", page.disconnect_current, color=theme.ERROR)
         self.pinned = False
@@ -1198,6 +1199,13 @@ class FloatBar(QWidget):
                               "Fixar a barra (não esconder sozinha)")
         if not on:
             self.hide_timer.start(1500)
+
+    def _minimize(self):
+        """Minimiza a janela sem sair da tela cheia: ao restaurar, a sessão volta ocupando a tela toda."""
+        win = self.page.window()
+        self.expanded = False
+        self.place()
+        win.setWindowState(win.windowState() | Qt.WindowMinimized)
 
     def _res_menu(self):
         self.page._fill_res_menu()
