@@ -111,6 +111,35 @@ def _help_options(path):
     return opts
 
 
+def _has_h264(path):
+    """O FreeRDP foi compilado com H.264 (FFmpeg ou OpenH264)? Lido do /buildconfig, em cache por binário."""
+    import json
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    key = f"{path}|{st.st_mtime_ns}|{st.st_size}"
+    cache = os.path.join(paths.config_dir(), "freerdp-build.json")
+    try:
+        with open(cache, encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("key") == key:
+            return bool(data["h264"])
+    except (OSError, ValueError, KeyError):
+        pass
+    txt = _out([path, "/buildconfig"], timeout=6) or ""
+    if "WITH_" not in txt:
+        return False  # FreeRDP antigo sem /buildconfig: não arrisca
+    h264 = bool(re.search(r"WITH_(FFMPEG|OPENH264|MEDIACODEC|MEDIA_FOUNDATION)=ON", txt))
+    try:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "h264": h264}, f)
+    except OSError:
+        pass
+    return h264
+
+
 def freerdp(prefer_x11=True):
     """Procura todos os clientes FreeRDP instalados e escolhe o mais novo.
     Entre versões iguais, prefere o xfreerdp (o único que aceita /parent-window para abrir dentro das abas)."""
@@ -141,6 +170,7 @@ def freerdp(prefer_x11=True):
                               tuple(-x for x in f["ver"])))
     best = dict(found[0])
     best["opts"] = _help_options(best["path"])
+    best["h264"] = _has_h264(best["path"])
     best["all"] = found
     return best
 

@@ -52,6 +52,7 @@ class Connection:
     rdp_printer_driver: str = ""   # driver no Windows ("" = o padrão do FreeRDP)
     rdp_gateway: str = ""
     rdp_quality: str = "auto"      # auto, lan, broadband, modem
+    rdp_perf: str = "auto"         # modo da imagem: auto, smooth (fluido, rede local), light (leve, internet lenta)
     rdp_keyboard: str = "auto"     # auto (igual ao deste PC), abnt2, abnt, us, us-intl, pt
     rdp_extra: str = ""
     # VNC

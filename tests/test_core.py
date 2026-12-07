@@ -80,6 +80,20 @@ def test_rdp_password_never_on_command_line():
     assert "/smart-sizing:800x600" in stdin and "dynamic-resolution" not in stdin
 
 
+def test_rdp_image_mode():
+    fr = {"path": "x", "major": 3, "h264": True}
+    lines = lambda c, f=fr: rdp.build(c, f, "")[1].splitlines()
+    assert not any(x.startswith("/gfx") for x in lines(Connection(host="h")))
+    smooth = lines(Connection(host="h", rdp_perf="smooth"))
+    assert "/gfx:AVC444" in smooth and "/network:lan" in smooth
+    assert "/gfx:RFX" in lines(Connection(host="h", rdp_perf="smooth"), {"path": "x", "major": 3})
+    light = lines(Connection(host="h", rdp_perf="light"))
+    assert "/gfx:AVC420" in light and "-wallpaper" in light and "/network:broadband-low" in light
+    # qualidade de rede escolhida à mão vale mais; 16 bits não usa o pipeline gráfico
+    assert "/network:modem" in lines(Connection(host="h", rdp_perf="smooth", rdp_quality="modem"))
+    assert not any(x.startswith("/gfx") for x in lines(Connection(host="h", rdp_perf="smooth", color_depth=16)))
+
+
 def test_rdp_errors():
     assert rdp.explain("[ERROR] ERRCONNECT_LOGON_FAILURE [0x00020014]", 131)[0] == "auth"
     assert rdp.explain("ERRCONNECT_CONNECT_TRANSPORT_FAILED", 1)[0] == "net"

@@ -396,6 +396,11 @@ class ConnectionDialog(Dialog):
         hf.addWidget(bf)
         self.gw = _field(QLineEdit(c.rdp_gateway), None)
         self.gw.setPlaceholderText("opcional (Gateway de Área de Trabalho Remota)")
+        self.perf = _combo([("Automático", "auto"), ("Fluido — rede local, menos imagem rasgada", "smooth"),
+                            ("Leve — internet lenta", "light")], c.rdp_perf)
+        self.perf.setToolTip("Fluido usa o pipeline gráfico do RDP com H.264 (se o FreeRDP tiver) ou RemoteFX: "
+                             "a tela chega em quadros inteiros.\nLeve comprime mais e tira papel de parede, temas e "
+                             "animações.\nOs dois exigem cores em 32 bits (aba Tela).")
         self.net = _combo([("Automática", "auto"), ("Rede local (LAN)", "lan"), ("Banda larga", "broadband"),
                            ("Conexão lenta", "modem")], c.rdp_quality)
         from ..core import deps as _deps
@@ -415,6 +420,7 @@ class ConnectionDialog(Dialog):
         f.addRow("Impressora", self.printer)
         f.addRow("Driver no Windows", self.pdriver)
         _section(f, "Conexão")
+        f.addRow("Modo da imagem", self.perf)
         f.addRow("Qualidade de rede", self.net)
         f.addRow("Teclado", self.kbd)
         f.addRow("Gateway", self.gw)
@@ -762,6 +768,7 @@ class ConnectionDialog(Dialog):
         c.rdp_share_folder = self.folder.text().strip()
         c.rdp_gateway = self.gw.text().strip()
         c.rdp_quality = self.net.currentData()
+        c.rdp_perf = self.perf.currentData()
         c.rdp_keyboard = self.kbd.currentData()
         c.rdp_extra = self.extra.text().strip()
         c.vnc_quality = self.vq.currentData()

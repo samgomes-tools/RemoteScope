@@ -21,6 +21,23 @@ def keyboard_for(conn, system_layout=""):
     return kb if kb in KEYBOARDS else ""
 
 
+def perf_args(conn, fr, has):
+    """Modo da imagem. Fluido: pipeline gráfico do RDP 8 com H.264 (AVC444) se o FreeRDP tiver, senão RemoteFX;
+    os quadros chegam inteiros, o que reduz o "tearing" (imagem rasgada ao rolar ou mover janelas).
+    Leve: H.264 mais comprimido (AVC420) e sem papel de parede, temas e animações."""
+    if conn.rdp_perf not in ("smooth", "light") or (conn.color_depth or 32) < 32 or not has("gfx"):
+        return []  # o H.264 e o RemoteFX do pipeline gráfico exigem 32 bits
+    h264 = bool(fr.get("h264"))
+    if conn.rdp_perf == "smooth":
+        out = ["/gfx:AVC444" if h264 else "/gfx:RFX"]
+        if has("frame-ack"):
+            out.append("/frame-ack:0")  # não espera a confirmação de cada quadro: menos atraso na rede local
+        return out
+    out = ["/gfx:AVC420" if h264 else "/gfx:progressive"]
+    out += [x for x in ("-wallpaper", "-themes", "-menu-anims") if has(x[1:])]
+    return out
+
+
 def build(conn, fr, password="", size=None, parent=None, settings=None, scale=None, smart_fallback=False, no_audio=False, target=None,
           grab_keyboard=True, system_layout="", watch_display=False):
     """Retorna (argv, texto_para_stdin). A senha nunca vai na linha de comando (apareceria no ps):
@@ -122,8 +139,11 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
             a.append("/printer")  # todas
     if conn.rdp_gateway:
         a.append(f"/g:{conn.rdp_gateway}")
+    a += perf_args(conn, fr, has)
     if conn.rdp_quality in ("lan", "broadband", "modem") and has("network"):
         a.append(f"/network:{conn.rdp_quality}")  # "auto" mede a rede na conexão e atrasa a entrada
+    elif conn.rdp_perf in ("smooth", "light") and has("network"):
+        a.append("/network:lan" if conn.rdp_perf == "smooth" else "/network:broadband-low" if v3 else "/network:modem")
     if not conn.rdp_kerberos and v3 and has("auth-pkg-list"):  # o FreeRDP 2 recusa essa opção
         # sem domínio AD, tentar Kerberos antes faz consultas DNS que podem levar segundos
         a.append("/auth-pkg-list:!kerberos")

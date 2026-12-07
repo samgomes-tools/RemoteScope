@@ -366,6 +366,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Tela de acesso repaginada:** cabeçalho com a conexão, campo **Domínio** no RDP (aceita também `DOMINIO\usuario` no usuário) e botão para mostrar a senha.
 - **Criar/editar conexão:** visual novo em todas as abas, com seções, ícones nos campos e dicas em cartões.
 - **Menus suspensos e campos numéricos** com setas finas, sem a caixa quadrada.
+- **Modo da imagem no RDP** (Editar → RDP → Conexão): **Fluido** para rede local, com quadros inteiros (H.264 AVC444 se o FreeRDP tiver, senão RemoteFX), o que reduz a imagem rasgada; **Leve** para internet lenta.
 - **Cópia do Windows:** aviso simplificado, só um botão de informação enquanto copia.
 - **Tela cheia:** clicar, segurar e arrastar a barra sai da tela cheia, como no Windows. Botão **Verificar agora** em Configurações → Geral → Atualizações.
 
