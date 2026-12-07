@@ -28,6 +28,150 @@ def fmt_duration(sec):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
+STEPS = ("Procurando o computador", "Conectando", "Entrando", "Abrindo a área de trabalho")
+# mensagens do FreeRDP que mostram em que etapa a conexão está
+RDP_STEP = ((3, re.compile(r"Loading Dynamic Virtual Channel|rdpgfx|\bdisp\b|cliprdr|rdpsnd|drdynvc", re.I)),
+            (2, re.compile(r"nla|credssp|ntlm|kerberos|sspi|tls|logon|certificate", re.I)))
+
+
+class _ProbeSignal(QObject):
+    reached = Signal(int)  # geração da tentativa
+
+
+class LiveConnecting(QWidget):
+    """Conectando / reconectando: animação grande no centro da aba, título, etapas e tempo."""
+
+    def __init__(self, session):
+        super().__init__()
+        from .connanim import ConnectAnim
+        self.session = session
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addStretch(1)
+        self.anim = ConnectAnim(session.conn.protocol)
+        lay.addWidget(self.anim, 0, Qt.AlignHCenter)
+        lay.addSpacing(8)
+        self.title = QLabel()
+        self.title.setAlignment(Qt.AlignCenter)
+        self.title.setWordWrap(True)
+        self.title.setStyleSheet(f"color:{theme.TITLE}; font-size:18pt; font-weight:600;")
+        lay.addWidget(self.title)
+        self.sub = QLabel()
+        self.sub.setAlignment(Qt.AlignCenter)
+        self.sub.setObjectName("Muted")
+        self.sub.setStyleSheet("font-size:11pt;")
+        lay.addWidget(self.sub)
+        lay.addSpacing(14)
+        self.steps = QLabel()
+        self.steps.setAlignment(Qt.AlignCenter)
+        self.steps.setTextFormat(Qt.RichText)
+        lay.addWidget(self.steps)
+        self.detail = QLabel()
+        self.detail.setAlignment(Qt.AlignCenter)
+        self.detail.setWordWrap(True)
+        self.detail.setObjectName("Muted")
+        lay.addWidget(self.detail)
+        lay.addSpacing(16)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.b_now = btn("Reconectar agora", "green", session.reconnect)
+        self.b_cancel = btn("Cancelar", "cancel", lambda: (session._rc_timer.stop(), session.hangup()))
+        for b in (self.b_now, self.b_cancel):
+            b.setMinimumWidth(130)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        lay.addStretch(2)
+        self.step = 0
+        self.t0 = time.time()
+        self.step_at = time.time()
+        self.mode = "connecting"
+        self._gen = 0
+        self._probe_sig = _ProbeSignal(self)
+        self._probe_sig.reached.connect(self._probe_ok)
+        self.tick = QTimer(self)
+        self.tick.setInterval(500)
+        self.tick.timeout.connect(self._refresh)
+
+    def begin(self, mode):
+        """Começa (ou recomeça) a contar: etapas do zero e o teste de rede em segundo plano."""
+        self.mode = mode
+        c = self.session.conn
+        self.title.setText(("Reconectando a " if mode == "reconnecting" else "Conectando a ") + c.title())
+        self.sub.setText(f"{c.protocol}  ·  {c.address()}")
+        self.anim.set_mode(mode)
+        self.b_now.setVisible(mode == "reconnecting")
+        self.b_cancel.show()
+        if not self.tick.isActive():
+            self.t0 = time.time()
+            self.step = 0
+            self.step_at = time.time()
+            self.tick.start()
+            if mode == "connecting":
+                self._probe()
+        self._refresh()
+
+    def stop(self):
+        self.tick.stop()
+        self._gen += 1
+
+    def done(self):
+        self.stop()
+        self.step = len(STEPS)
+        self.anim.set_mode("done")
+        self.b_cancel.hide()
+        self.b_now.hide()
+        self.title.setText("Conectado a " + self.session.conn.title())
+        self._refresh()
+
+    def reach(self, n):
+        if self.tick.isActive() and n > self.step:
+            self.step = n
+            self.step_at = time.time()
+            self._refresh()
+
+    def _probe(self):
+        """Testa a porta do computador (ou do túnel) até responder: aí a etapa 1 está feita."""
+        import threading
+        from ..core import monitor
+        self._gen += 1
+        gen = self._gen
+        host, port, _ = monitor.target_of(self.session.conn)
+
+        def run():
+            while gen == self._gen:
+                if monitor.probe(host, port, 2) is not None:
+                    self._probe_sig.reached.emit(gen)
+                    return
+                time.sleep(2)
+        threading.Thread(target=run, name="connect-probe", daemon=True).start()
+
+    def _probe_ok(self, gen):
+        if gen == self._gen:
+            self.reach(1)
+
+    def _refresh(self):
+        if self.tick.isActive() and self.step in (1, 2) and time.time() - self.step_at > (1.5 if self.step == 1 else 6):
+            self.reach(self.step + 1)  # sem notícia do programa: avança devagar para não parecer travado
+        parts = []
+        for i, n in enumerate(STEPS):
+            if i < self.step:
+                parts.append(f"<span style='color:{theme.GREEN}'>✓ {n}</span>")
+            elif i == self.step:
+                parts.append(f"<b style='color:{theme.ACCENT}'>● {n}…</b>")
+            else:
+                parts.append(f"<span style='color:{theme.MUTED}'>○ {n}</span>")
+        secs = int(time.time() - self.t0)
+        self.steps.setText("&nbsp;&nbsp;&nbsp;".join(parts) +
+                           (f"<br><span style='color:{theme.MUTED}; font-size:9pt'>{secs} s</span>"
+                            if self.tick.isActive() else ""))
+        msg = self.session.status_page.msg.text() if self.mode == "reconnecting" or self.step == 0 else ""
+        if msg.startswith("Abrindo ") or msg == "Preparando…":
+            msg = ""
+        self.detail.setText(msg)
+        self.detail.setVisible(bool(msg))
+
+
 class StatusPage(QWidget):
     """Tela mostrada enquanto conecta, depois de desconectar ou em caso de erro."""
 
@@ -94,8 +238,20 @@ class StatusPage(QWidget):
         lay.addLayout(row)
         outer.addWidget(box, 0, Qt.AlignHCenter)
         outer.addStretch(2)
+        self.box = box
+        # conectando: a animação grande ocupa a aba no lugar do cartão
+        self.live = LiveConnecting(session)
+        outer.insertWidget(0, self.live, 100)
+        self.live.hide()
 
     def show_state(self, state, msg=""):
+        busy = state in ("connecting", "reconnecting")
+        self.box.setVisible(not busy)
+        self.live.setVisible(busy)
+        if busy:
+            self.live.begin(state)
+        else:
+            self.live.stop()
         self.state.setText(("●  " if state != "connecting" else "◌  ") + STATE_TEXT[state])
         self.state.setStyleSheet(f"font-size:11pt; font-weight:700; color:{STATE_COLOR[state]};")
         self.msg.setText(msg)
@@ -281,10 +437,17 @@ class Session(QWidget):
         QTimer.singleShot(0, self.start)
 
     def set_state(self, state, msg=""):
+        prev = self.state
         self.state, self.message = state, msg
         if state == "connected":
             self.connected_at = time.time()
-            self.stack.setCurrentWidget(self.view)
+            live = self.status_page.live
+            if prev in ("connecting", "reconnecting") and live.isVisible() and self.stack.currentWidget() is self.status_page:
+                # meio segundo de "conectado" (animação verde) antes de mostrar a área de trabalho
+                live.done()
+                QTimer.singleShot(550, self._show_view)
+            else:
+                self.stack.setCurrentWidget(self.view)
         else:
             if state != "connected":
                 self.connected_at = None if state != "external" else time.time()
@@ -297,6 +460,11 @@ class Session(QWidget):
         if state == "error":
             self.failed.emit(self, msg)
         self.state_changed.emit(self)
+
+    def _show_view(self):
+        if self.state == "connected":
+            self.stack.setCurrentWidget(self.view)
+            self.focus_remote()
 
     # ---------------------------------------------------------------- reconexão automática
     RC_DELAYS = (3, 5, 10, 15, 30)
@@ -844,6 +1012,11 @@ class ProcessSession(Session):
             return
         data = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
         self.output = (self.output + data)[-60000:]
+        if self.state == "connecting" and self.proto == "RDP":
+            for n, rx in RDP_STEP:
+                if rx.search(data):
+                    self.status_page.live.reach(n)
+                    break
         self.on_output(data)
 
     def on_output(self, data):

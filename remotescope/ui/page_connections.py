@@ -15,6 +15,7 @@ from ..core import monitor, secrets
 from . import icons, thumbs
 from ..core.profiles import PROTO_COLOR, PROTOCOLS, Connection, parse_address
 from .copyview import CopyDialog, CopyMonitor, CopyPill
+from .connstatus import ConnIndicator
 from .dialogs import ConnectionDialog, ask_password
 from .sessions import STATE_COLOR, make_session
 from .widgets import KeyVal, dot_icon, proto_icon, proto_pixmap
@@ -1314,6 +1315,7 @@ class FloatBar(QWidget):
     def stop(self):
         self.watch.stop()
         self.page.monitor.focus_id = None
+        self.page._sync_indicator()  # fora da tela cheia, a aba atual continua sendo testada
         self.hide()
 
     def collapse(self):
@@ -1576,6 +1578,10 @@ class ConnectionsPage(QWidget):
         self.copy_pill.on_click = self.show_copy_details
         l.addSpacing(6)
         l.addWidget(self.copy_pill)
+        # status da conexão da aba atual (barras de sinal e ping), na ponta direita
+        self.conn_ind = ConnIndicator()
+        l.addSpacing(6)
+        l.addWidget(self.conn_ind)
         return w
 
     def _toggle_panel(self, key, on):
@@ -1643,6 +1649,9 @@ class ConnectionsPage(QWidget):
 
     def _monitor_changed(self, cid):
         self.home.update_status(cid)
+        cur = self.current_session()
+        if cur is not None and cur.conn.id == cid:
+            self._sync_indicator()
         st = self.monitor.get(cid)
         if st and st.state in (monitor.ONLINE, monitor.UNSTABLE):
             for s in self.sessions:
@@ -2212,6 +2221,20 @@ class ConnectionsPage(QWidget):
             b.blockSignals(True)
             b.setChecked(bool(val) and b.isEnabled())
             b.blockSignals(False)
+        self._sync_indicator()
+
+    def _sync_indicator(self):
+        """Indicador da conexão: visível nas abas de sessão; a conexão da aba atual é testada a cada 4 s."""
+        s = self.current_session()
+        if s is None or s.proto == "SFTP" or self.mosaic is not None and self.tabs.currentWidget() is self.mosaic:
+            self.conn_ind.hide()
+            if not self.fullscreen:
+                self.monitor.focus_id = None
+            return
+        if s.is_active():
+            self.monitor.focus_id = s.conn.id
+        self.conn_ind.update_from(s, self.monitor.get(s.conn.id))
+        self.conn_ind.show()
 
     def _close_tab(self, i):
         if i <= 0:
