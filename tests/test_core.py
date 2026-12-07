@@ -342,3 +342,52 @@ def test_monitor_ignora_conexao_excluida_durante_teste():
         assert c.id not in m.status
     finally:
         m.stop()
+
+
+def test_update_versions():
+    from remotescope.core import update
+    assert update.parse_version("v2.6.1") == (2, 6, 1)
+    assert update.parse_version("RemoteScope-2.7") == (2, 7, 0)
+    assert update.parse_version("sem versão") is None
+    assert update.is_newer("2.6.2", "2.6.1")
+    assert update.is_newer("v2.10.0", "2.9.9")
+    assert not update.is_newer("2.6.1", "2.6.1")
+    assert not update.is_newer("2.6", "2.6.1")
+
+
+def test_update_latest_release(monkeypatch):
+    import io
+    import json
+    import urllib.error
+    from remotescope.core import update
+
+    release = {"tag_name": "v2.7.0", "name": "RemoteScope 2.7.0", "body": "Novidades",
+               "html_url": "https://github.com/samgomes-tools/RemoteScope/releases/tag/v2.7.0",
+               "assets": [{"name": "RemoteScope-2.7.0-x86_64.appimage",
+                           "browser_download_url": "https://example.invalid/RemoteScope.AppImage"}]}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(update.urllib.request, "urlopen", lambda req, timeout: Resp(json.dumps(release).encode()))
+    info, newer = update.check("2.6.1")
+    assert newer and info["version"] == "2.7.0" and info["download"].endswith(".AppImage")
+    assert update.check("2.7.0")[1] is False
+
+    def not_found(req, timeout):
+        raise urllib.error.HTTPError(update.API, 404, "Not Found", {}, None)
+    monkeypatch.setattr(update.urllib.request, "urlopen", not_found)
+    assert update.check("2.6.1") == (None, False)
+
+    def offline(req, timeout):
+        raise urllib.error.URLError("sem rede")
+    monkeypatch.setattr(update.urllib.request, "urlopen", offline)
+    try:
+        update.check("2.6.1")
+        assert False, "deveria falhar"
+    except OSError as e:
+        assert "GitHub" in str(e)

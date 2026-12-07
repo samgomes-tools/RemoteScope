@@ -1,8 +1,10 @@
 """Janela principal do RemoteScope."""
 import html
 import os
+import threading
+import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMainWindow, QStatusBar, QToolButton, QVBoxLayout, QWidget
 
@@ -10,7 +12,7 @@ from . import icons, theme
 from .kit import ask, btn, message, set_prop
 
 from ..app import APP_NAME, VERSION
-from ..core import profiles
+from ..core import paths, profiles, update
 from ..core.monitor import fmt_ms
 from ..core.deps import Env
 from ..core.profiles import Store
@@ -21,6 +23,10 @@ from .page_diag import DiagPage
 from .page_settings import SettingsPage
 from .widgets import app_icon
 
+
+class _UpdateSignal(QObject):
+    """Leva o resultado da verificação de atualização (feita numa thread) para a interface."""
+    done = Signal(object, bool, str, bool)  # info, há versão nova, erro, pedida pelo usuário
 
 
 class MainWindow(QMainWindow):
@@ -68,9 +74,15 @@ class MainWindow(QMainWindow):
         sb.addPermanentWidget(self.engines)
         self.ver = QLabel(f"RemoteScope {VERSION}")
         self.ver.setObjectName("Muted")
+        self.ver.setTextFormat(Qt.RichText)
+        self.ver.linkActivated.connect(self.open_url)
         sb.addPermanentWidget(self.ver)
         self.setStatusBar(sb)
         self._flash = None
+        self._update_info = None
+        self._update_busy = False
+        self._update_sig = _UpdateSignal(self)
+        self._update_sig.done.connect(self._update_result)
 
         self.p_conn.status_changed.connect(self._update_status)
         self.p_conn.log.connect(self.p_diag.log)
@@ -100,6 +112,9 @@ class MainWindow(QMainWindow):
         if startup_checks:
             QTimer.singleShot(400, self._first_run_hint)
             QTimer.singleShot(700, self.p_conn.probe_saved_passwords)
+            if self.settings["check_updates"] and \
+                    time.time() - float(self.settings["update_last_check"] or 0) > update.CHECK_EVERY:
+                QTimer.singleShot(3000, self.check_updates)
 
     # ------------------------------------------------------------ montagem
     def _banner(self):
@@ -171,7 +186,7 @@ class MainWindow(QMainWindow):
                     "Falta: " + ", ".join(pr) + ". Clique para ver o Diagnóstico.")
         else:
             n = self.p_conn.active_count()
-            pill = (f"{n} sessõ{'es' if n != 1 else 'ão'} aberta{'s' if n != 1 else ''}" if n else "", "ok",
+            pill = ((f"{n} sessão aberta" if n == 1 else f"{n} sessões abertas") if n else "", "ok",
                     "Motores RDP, VNC e SSH encontrados.")
         if pill != getattr(self, "_pill", None):  # repolir o estilo só quando muda
             self._pill = pill
@@ -284,6 +299,76 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self.p_conn.reposition_floatbar()
+
+    # ------------------------------------------------------------ atualizações
+    def open_url(self, url):
+        """Abre um link no navegador do sistema (fora do ambiente do AppImage)."""
+        import shutil
+        import subprocess
+        opener = shutil.which("xdg-open", path=paths.clean_env().get("PATH"))
+        if opener:
+            try:
+                subprocess.Popen([opener, url], env=paths.clean_env(), stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                return
+            except OSError:
+                pass
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl(url))
+
+    def check_updates(self, manual=False):
+        """Procura versão nova no GitHub numa thread; manual=True mostra o resultado mesmo sem novidade."""
+        if self._update_busy:
+            return
+        self._update_busy = True
+        if manual:
+            self.flash("Procurando atualizações no GitHub…", 3000)
+
+        def run():
+            info, newer, err = None, False, ""
+            try:
+                info, newer = update.check(VERSION)
+            except OSError as e:
+                err = str(e) or "falha de rede"
+            except Exception as e:  # noqa: BLE001 — a verificação nunca pode derrubar o app
+                err = repr(e)
+            self._update_sig.done.emit(info, newer, err, manual)
+
+        threading.Thread(target=run, name="update-check", daemon=True).start()
+
+    def _update_result(self, info, newer, err, manual):
+        self._update_busy = False
+        if not err:
+            self.settings["update_last_check"] = time.time()
+            try:
+                self.settings.save()
+            except OSError:
+                pass
+        if err:
+            if manual:
+                message(self, "Verificar atualizações", "Não foi possível verificar se há versão nova.", "warn",
+                        err[0].upper() + err[1:] + ".")
+            return
+        if newer:
+            self._update_info = info
+            self.ver.setText(f"RemoteScope {VERSION} &nbsp;<a href='{html.escape(info['url'])}' "
+                             f"style='color:{theme.ACCENT}'>nova versão {html.escape(info['version'])}</a>")
+            self.ver.setToolTip("Clique para abrir a página da versão no GitHub")
+            self.show_banner(f"O RemoteScope {html.escape(info['version'])} está disponível "
+                             f"(você usa a {VERSION}).", "Ver no GitHub",
+                             lambda: (self.open_url(info["url"]), self.hide_banner()))
+            if manual and ask(self, "Atualização disponível",
+                              f"O RemoteScope {info['version']} está disponível. Você usa a {VERSION}.",
+                              "Abrir no GitHub", "Agora não", kind="info",
+                              details=info["notes"][:1500] or None):
+                self.open_url(info["url"])
+        elif manual:
+            if info is None:
+                message(self, "Verificar atualizações", "Ainda não há versão publicada no GitHub.", "info")
+            else:
+                message(self, "Verificar atualizações",
+                        f"Você já está usando a versão mais nova ({VERSION}).", "info")
 
     # ------------------------------------------------------------ importar
     def import_remmina(self):

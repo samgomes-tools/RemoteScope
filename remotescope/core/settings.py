@@ -25,6 +25,8 @@ DEFAULTS = {
     "monitor_interval": 20,        # segundos entre verificações de status
     "thumbnails": True,
     "auto_reconnect": True,
+    "check_updates": True,         # procurar versão nova no GitHub ao abrir (no máximo uma vez por dia)
+    "update_last_check": 0.0,      # quando foi a última verificação automática (epoch)
     "hidden_columns": [3],         # PROTOCOLO (o ícone do nome já mostra)
 }
 

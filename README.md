@@ -95,6 +95,11 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 - Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
 - No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
 
+### Atualizações
+- Ao abrir, o app consulta a **última versão publicada no GitHub** (no máximo uma vez por dia, em segundo plano).
+- Se houver versão nova, aparece um aviso no topo com o botão **Ver no GitHub** e um link na barra de status.
+- Em **Configurações → Sobre** há o botão **Verificar atualizações agora**; a verificação automática pode ser desligada em **Configurações → Geral**.
+
 ### Diagnóstico e configurações
 - Página **Diagnóstico** com sistema, sessão gráfica, motores, dependências (instalação com um clique) e erros recentes.
 - **Configurações** no estilo do KDE: geral, sessões, status e miniaturas, senhas e segurança, capturas e terminal, importar/exportar.
@@ -272,6 +277,7 @@ O arquivo `.desktop` registra o app para os links `rdp://` e `vnc://` e para os 
 | Configurações | `~/.config/remotescope/settings.json` |
 | Miniaturas das sessões | `~/.local/share/remotescope/thumbs/` |
 | Capturas de tela | `~/Imagens/RemoteScope/` (ou `~/Pictures/RemoteScope/`) |
+| Última verificação de atualização | `update_last_check` em `settings.json` |
 | Perfis do Remmina importados | `~/.local/share/remmina/*.remmina` (e o caminho do Flatpak) |
 
 ---
@@ -300,6 +306,7 @@ RemoteScope/
 │   │   ├── sshlib.py          # SSH embutido (paramiko): túnel para RDP/VNC e SFTP
 │   │   ├── monitor.py         # status Online/Instável/Offline com latência
 │   │   ├── wol.py             # Wake-on-LAN e descoberta do MAC
+│   │   ├── update.py          # verificação de versão nova nas releases do GitHub
 │   │   ├── secrets.py         # senhas no chaveiro do sistema (secret-tool)
 │   │   ├── backup.py          # exportar/importar .rsbackup criptografado
 │   │   ├── deps.py            # distro, sessão gráfica, motores externos e instalação de pacotes
@@ -332,8 +339,8 @@ RemoteScope/
 python3 -m pytest tests
 ```
 
-São 24 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
-cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN e backup;
+São 26 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup e verificação de atualizações;
 `tests/test_ui.py` abre a janela principal e os diálogos.
 
 ---

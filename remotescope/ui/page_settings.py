@@ -164,6 +164,9 @@ class SettingsPage(QWidget):
         self.forms["general"].addRow("Protocolo padrão:", self.proto)
         self.scale = QCheckBox("Começar com a imagem escalada para caber na aba")
         self._checks("general", "Conexão rápida:", self.scale)
+        self._sep("general")
+        self.upd = QCheckBox("Verificar ao abrir se há versão nova no GitHub (uma vez por dia)")
+        self._checks("general", "Atualizações:", self.upd)
 
         # Sessões
         self.embed = QCheckBox("Abrir RDP e SSH dentro das abas (como o KRDC)")
@@ -271,6 +274,11 @@ class SettingsPage(QWidget):
         row.addWidget(action("Verificar os motores de novo", "view-refresh", self._recheck, "Atalho: F5"))
         row.addStretch(1)
         self.forms["about"].addRow("", row)
+        row = QHBoxLayout()
+        row.addWidget(action("Verificar atualizações agora", "system-software-update",
+                             lambda: win().check_updates(manual=True), "Consulta a última versão publicada no GitHub"))
+        row.addStretch(1)
+        self.forms["about"].addRow("", row)
 
         # qualquer mudança acende o Aplicar
         for w in self.findChildren(QCheckBox):
@@ -303,6 +311,7 @@ class SettingsPage(QWidget):
         self.xw.setChecked(s["force_xwayland"])
         self.grab.setChecked(s["keyboard_grab_default"])
         self.scale.setChecked(s["scale_default"])
+        self.upd.setChecked(s["check_updates"])
         self.confirm.setChecked(s["confirm_disconnect"])
         self.autorc.setChecked(s["auto_reconnect"])
         self._set(self.proto, s["default_protocol"])
@@ -374,6 +383,7 @@ class SettingsPage(QWidget):
             "auto_reconnect": self.autorc.isChecked(), "default_protocol": self.proto.currentData(),
             "rdp_ignore_cert": self.cert.isChecked(), "remember_passwords": self.remember.isChecked(),
             "screenshot_dir": self.shots.text().strip(), "terminal": self.term.currentData(),
+            "check_updates": self.upd.isChecked(),
         }
 
     def _values_of(self, s):
