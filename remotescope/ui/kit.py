@@ -86,11 +86,14 @@ def btn(text, kind=None, slot=None, tip=None, parent=None):
     return b
 
 
-def vsep():
+def vsep(pad=0):
+    """Linha vertical. pad: folga de cada lado, embutida (escondida, a linha não deixa espaço sobrando)."""
     f = QFrame()
     f.setFrameShape(QFrame.VLine)
     f.setFrameShadow(QFrame.Plain)
     f.setStyleSheet("color: palette(mid);")
+    if pad:
+        f.setFixedWidth(2 * pad + 1)
     return f
 
 

@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, Q
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QStackedWidget, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QStackedWidget, QStyleOptionTab, QStylePainter, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import theme
 from .kit import ask, btn, message, vsep
@@ -38,6 +38,31 @@ def when(ts):
     if d < 86400 * 2:
         return "ontem"
     return time.strftime("%d/%m/%Y", time.localtime(ts))
+
+
+class SessionTabBar(QTabBar):
+    """Barra das abas das sessões. A aba da lista de conexões fica escondida (volta-se a ela pelo botão
+    "Conexões" da barra de cima); o Qt ainda desenharia a aba atual mesmo escondida, então, com a lista na frente,
+    só as abas visíveis são desenhadas."""
+
+    def paintEvent(self, ev):
+        cur = self.currentIndex()
+        if cur < 0 or self.isTabVisible(cur):
+            super().paintEvent(ev)
+            return
+        p = QStylePainter(self)
+        for i in range(self.count()):
+            if not self.isTabVisible(i) or not self.tabRect(i).intersects(ev.rect()):
+                continue
+            opt = QStyleOptionTab()
+            self.initStyleOption(opt, i)
+            p.drawControl(QStyle.CE_TabBarTab, opt)
+
+
+class SessionTabs(QTabWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTabBar(SessionTabBar(self))
 
 
 def share_space_text(folder):
@@ -1483,7 +1508,7 @@ class ConnectionsPage(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         lay.addWidget(self._toolbar())
-        self.tabs = QTabWidget()
+        self.tabs = SessionTabs()
         self.tabs.setObjectName("Sessions")
         self.tabs.tabBar().setObjectName("SessionTabs")
         self.tabs.setDocumentMode(True)
@@ -1502,6 +1527,12 @@ class ConnectionsPage(QWidget):
         self.tabs.tabBar().setTabButton(0, self.tabs.tabBar().ButtonPosition.LeftSide, None)
         from .widgets import app_icon
         self.tabs.setTabIcon(0, app_icon())
+        # a lista de conexões não aparece como aba: volta-se a ela pelo botão "Conexões" da barra de cima,
+        # e embaixo ficam só as sessões abertas
+        bar = self.tabs.tabBar()
+        bar.setTabVisible(0, False)
+        bar.setDrawBase(False)  # sem a linha da barra de abas (some atrás da aba selecionada); fica a da barra de cima
+        bar.tabMoved.connect(self._keep_home_first)
         lay.addWidget(self.tabs, 1)
         self.floatbar = None
         # deixa pronto em segundo plano o que a primeira conexão precisaria descobrir na hora
@@ -1554,16 +1585,19 @@ class ConnectionsPage(QWidget):
             l.addWidget(b)
         self.t_del.hide()
         self.t_imp.hide()  # importar/exportar ficam em Configurações → Importar e exportar
-        self.sep_list = vsep()
-        l.addSpacing(6)
+        self.sep_list = vsep(6)
         l.addWidget(self.sep_list)
-        l.addSpacing(6)
         # conexão rápida logo depois das ferramentas da lista (como no KRDC)
         l.addWidget(self._quickbar(), 1)
-        self.sep_sess = vsep()
-        l.addSpacing(6)
+        self.sep_sess = vsep(6)
         l.addWidget(self.sep_sess)
-        l.addSpacing(6)
+        self.t_home = tool("Conexões", self.go_home, "Voltar para a lista de conexões (as sessões continuam abertas)",
+                           ico="all")
+        from .widgets import app_icon
+        self.t_home.setIcon(app_icon())
+        l.insertWidget(0, self.t_home)
+        self.sep_home = vsep(6)
+        l.insertWidget(1, self.sep_home)
         self.t_full = tool("Tela cheia", self.toggle_fullscreen, "Tela cheia (Ctrl+Alt+Enter)", ico="fullscreen")
         self.t_scale = tool("Escalar", self.toggle_scale, "Ajustar a imagem ao tamanho da aba", True, ico="scale")
         self.t_view = tool("Só ver", self.toggle_view_only, "Não enviar mouse nem teclado (VNC)", True, ico="eye")
@@ -1585,17 +1619,15 @@ class ConnectionsPage(QWidget):
                               self.t_cad, self.t_files, self.t_disc)
         self.t_disc.setObjectName("TDisc")  # vermelho, isolado na ponta direita
         # ferramentas da sessão em grupos: tela | entrada | arquivos
-        self.sep_view, self.sep_input, self.sep_disc = vsep(), vsep(), vsep()
-        for x in (self.t_full, self.t_scale, self.t_res, 6, self.sep_view, 6, self.t_view, self.t_grab, self.t_cad,
-                  6, self.sep_input, 6, self.t_shot, self.t_files):
+        self.sep_view, self.sep_input, self.sep_disc = vsep(6), vsep(6), vsep(6)
+        for x in (self.t_full, self.t_scale, self.t_res, self.sep_view, self.t_view, self.t_grab, self.t_cad,
+                  self.sep_input, self.t_shot, self.t_files):
             if isinstance(x, int):
                 l.addSpacing(x)
             else:
                 l.addWidget(x)
-        self.sep_mosaic = vsep()
-        l.addSpacing(6)
+        self.sep_mosaic = vsep(6)
         l.addWidget(self.sep_mosaic)
-        l.addSpacing(6)
         l.addWidget(self.t_mosaic)
         self.t_stretch = QWidget()
         from PySide6.QtWidgets import QSizePolicy
@@ -1622,9 +1654,7 @@ class ConnectionsPage(QWidget):
         self.conn_ind = ConnIndicator()
         l.addSpacing(6)
         l.addWidget(self.conn_ind)
-        l.addSpacing(6)
         l.addWidget(self.sep_disc)
-        l.addSpacing(6)
         l.addWidget(self.t_disc)
         return w
 
@@ -2258,6 +2288,8 @@ class ConnectionsPage(QWidget):
             self.t_res.setVisible(s.proto == "RDP")
             self.t_files.setVisible(s.proto in ("RDP", "SSH"))
         self.sep_sess.setVisible(False)
+        self.t_home.setVisible(not home)
+        self.sep_home.setVisible(not home)
         # separadores entre grupos só aparecem quando há botões dos dois lados
         groups = ((self.t_full, self.t_scale, self.t_res), (self.t_view, self.t_grab, self.t_cad),
                   (self.t_shot, self.t_files))
@@ -2308,6 +2340,17 @@ class ConnectionsPage(QWidget):
             self.monitor.focus_id = s.conn.id
         self.conn_ind.update_from(s, self.monitor.get(s.conn.id))
         self.conn_ind.show()
+
+    def _keep_home_first(self, *_):
+        """A aba (escondida) da lista fica sempre na posição 0, mesmo arrastando as abas das sessões."""
+        i = self.tabs.indexOf(self.home)
+        if i > 0:
+            self.tabs.tabBar().blockSignals(True)
+            self.tabs.tabBar().moveTab(i, 0)
+            self.tabs.tabBar().blockSignals(False)
+
+    def go_home(self):
+        self.tabs.setCurrentWidget(self.home)
 
     def _close_tab(self, i):
         if i <= 0:

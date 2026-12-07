@@ -195,6 +195,7 @@ QTabBar#SessionTabs::tab {{ min-height: 30px; margin: 5px 2px 4px 0; padding: 0 
 QTabBar#SessionTabs::tab:selected {{ background: {sel}; color: {T.TITLE}; border: none; }}
 QTabBar#SessionTabs::tab:hover:!selected {{ background: {hover}; }}
 QTabWidget#Sessions::pane {{ border-top: 1px solid {soft}; }}
+QTabWidget#Sessions::tab-bar {{ left: 6px; }}
 
 /* configurações */
 QListWidget#SettingsCats {{ background: {side}; border-right: 1px solid {soft}; padding: 8px; }}
