@@ -186,15 +186,19 @@ class Transfer:
     def total(self):
         return sum(self.files.values())
 
+    def _complete(self, rel):
+        """Arquivo inteiro: conferido no destino ou lido até o fim. Se o destino é desconhecido (programa que não
+        deixa ver onde grava), vale o critério antigo: fechado depois de aberto."""
+        if rel in self.verified or self.progress.get(rel, 0) >= self.files.get(rel, 0) > 0:
+            return True
+        return not self.destination and rel in self.closed and (self.state != "error" or rel != self.current)
+
     def done_bytes(self):
-        """Arquivo fechado conta inteiro (o gerenciador só passa para o próximo depois de ler até o fim);
-        se a cópia falhou, o arquivo que estava sendo lido conta só o que foi visto."""
+        """Bytes copiados: o maior entre o que o programa leu da pasta do FreeRDP e o que já foi gravado no destino.
+        Abrir um arquivo só para ver o tipo ou gerar miniatura não conta como copiado."""
         n = 0
         for rel, size in self.files.items():
-            got = self.progress.get(rel, 0)
-            if rel in self.verified or rel in self.closed and (self.state != "error" or rel != self.current):
-                got = size
-            n += min(size, got)
+            n += size if self._complete(rel) else min(size, self.progress.get(rel, 0))
         return n
 
     def percent(self):
@@ -218,34 +222,39 @@ class Transfer:
         size = self.files.get(rel, 0)
         got = self.progress.get(rel, 0)
         pct = int(min(got, size) * 100 / size) if size else 100
-        if rel in self.verified:
-            return "done", 100
-        if rel in self.opened and rel not in self.closed and self.state == "copy":
-            return "copy", pct
-        if rel in self.closed and self.state != "error":
+        if self._complete(rel):
             return "done", 100
         if self.state == "error":
-            return ("done", 100) if rel in self.closed and rel != self.current else ("error", pct)
+            return "error", pct
+        if self.state == "done":
+            return "done", 100
+        if rel in self.opened and rel not in self.closed or got > 0:
+            return "copy", pct
         return "wait", 0
 
     def check_destination(self):
-        """Arquivos que já estão inteiros na pasta de destino contam como copiados (pega os pequenos, que são
-        lidos entre duas verificações e nunca aparecem abertos)."""
+        """Mede pelo destino: tamanho do arquivo final ou do temporário (.part, .kio-part) que o gerenciador grava.
+        Também pega os arquivos pequenos, lidos entre duas verificações e nunca vistos abertos. Só vale arquivo
+        alterado durante esta cópia (ctime: não é preservado como a data de modificação)."""
         if not self.destination:
             return
         for rel, size in self.files.items():
             if rel in self.verified:
                 continue
-            p = os.path.join(self.destination, rel)
-            try:
-                ok = os.path.isfile(p) and os.path.getsize(p) == size and os.path.getmtime(p) >= self.started - 2
-            except OSError:
-                ok = False
-            if ok:
-                self.verified.add(rel)
-                self.opened.add(rel)
-                self.closed.add(rel)
-                self.progress[rel] = size
+            base = os.path.join(self.destination, rel)
+            for p, final in ((base, True), (base + ".part", False), (base + ".kio-part", False)):
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                if st.st_ctime < self.started - 2:
+                    continue  # arquivo antigo com o mesmo nome
+                self.progress[rel] = max(self.progress.get(rel, 0), min(st.st_size, size))
+                if final and st.st_size == size:
+                    self.verified.add(rel)
+                    self.opened.add(rel)
+                    self.closed.add(rel)
+                break
 
     def counts(self):
         done = sum(1 for r in self.files if self.file_state(r)[0] == "done")
@@ -313,17 +322,17 @@ class Watcher:
         return self.transfer
 
     def visible(self):
-        """Só avisa quando é uma cópia de verdade (não uma miniatura ou prévia)."""
+        """Só avisa quando é uma colagem de verdade: algum programa está gravando os arquivos em outra pasta.
+        Abrir um arquivo da área de transferência para ver, gerar miniatura ou prévia não mostra aviso."""
         t = self.transfer
-        return bool(t and (t.done_bytes() >= MIN_BYTES or t.total >= MIN_BYTES and t.state != "copy"
-                           or time.time() - t.started > 1.5 and t.state == "copy"))
+        return bool(t and t.destination and (t.done_bytes() >= MIN_BYTES or t.state != "copy"))
 
     @staticmethod
     def _end(t, now, vanished=False):
         t.finished = now
         t.closed |= t.opened
         t.check_destination()
-        if not vanished and all(r in t.closed or t.files[r] == 0 for r in t.files):
+        if all(t._complete(r) or t.files[r] == 0 for r in t.files):
             t.state = "done"
             return
         t.state = "error"

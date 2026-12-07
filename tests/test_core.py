@@ -467,3 +467,61 @@ def test_clipcopy_progress_until_done(tmp_path, monkeypatch):
 def test_clipcopy_source_closed_is_error(tmp_path, monkeypatch):
     t = _copy_run(tmp_path, monkeypatch, stop=0, vanish=True)
     assert t.state == "error" and "janela" in t.reason and t.percent() < 100
+
+
+_READER_REAL = r'''
+import os, sys, time
+src, dst = sys.argv[1], sys.argv[2]
+files = sorted(os.path.relpath(os.path.join(b, n), src) for b, _, ns in os.walk(src) for n in ns)
+for rel in files:  # o gerenciador abre cada arquivo para ver o tipo e fecha
+    with open(os.path.join(src, rel), "rb") as f:
+        f.read(4096)
+time.sleep(1.0)
+for rel in files:  # copia com pread (a posição do arquivo não anda), em .part, mantendo a data original
+    p = os.path.join(src, rel); out = os.path.join(dst, rel); os.makedirs(os.path.dirname(out), exist_ok=True)
+    fd = os.open(p, os.O_RDONLY); off = 0
+    with open(out + ".part", "wb") as o:
+        while True:
+            b = os.pread(fd, 64 * 1024, off)
+            if not b: break
+            off += len(b); o.write(b); o.flush(); time.sleep(0.02)
+    os.close(fd)
+    os.utime(out + ".part", (0, os.stat(p).st_mtime - 86400 * 30))
+    os.rename(out + ".part", out)
+'''
+
+
+def test_clipcopy_progress_follows_destination(tmp_path, monkeypatch):
+    """Abrir para ver o tipo não conta como copiado; o progresso segue o que foi gravado no destino."""
+    import subprocess
+    import sys
+    import time
+    from remotescope.core import clipcopy
+    src, dst = tmp_path / "FreeRDP.4242.0xabc", tmp_path / "Downloads"
+    (src / "pasta").mkdir(parents=True)
+    dst.mkdir()
+    sizes = {"a.zip": 1500, "pasta/b.pdf": 200, "z.bak": 1000}
+    for rel, kb in sizes.items():
+        (src / rel).write_bytes(os.urandom(kb * 1024))
+    total = sum(sizes.values()) * 1024
+    (tmp_path / "reader.py").write_text(_READER_REAL)
+    monkeypatch.setattr(clipcopy, "find_mounts", lambda mi=None: {4242: str(src)})
+    monkeypatch.setattr(clipcopy, "descendants", lambda pid: {pid})
+    monkeypatch.setattr(clipcopy, "END_GRACE", 0.6)
+    w = clipcopy.Watcher()
+    r = subprocess.Popen([sys.executable, str(tmp_path / "reader.py"), str(src), str(dst)])
+    t0 = time.time()
+    try:
+        for _ in range(150):
+            t = w.poll({4242: "x"})
+            if time.time() - t0 < 0.8:
+                assert not w.visible()  # só a leitura do tipo: sem aviso e sem progresso falso
+            written = sum(f.stat().st_size for f in dst.rglob("*") if f.is_file())
+            if t and t.state == "copy" and w.visible():
+                assert t.percent() <= written * 100 / total + 1  # nunca adiantado em relação ao destino
+            if t and t.state != "copy":
+                break
+            time.sleep(0.15)
+    finally:
+        r.kill()
+    assert t.state == "done" and t.percent() == 100 and t.counts() == (3, 3)
