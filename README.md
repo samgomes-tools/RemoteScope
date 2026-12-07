@@ -80,7 +80,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ### Sessões
 - **Abas** para várias sessões ao mesmo tempo, de protocolos diferentes.
 - **Mosaico**: várias sessões lado a lado, com status e botões em cada bloco; *Conectar todas* pelo clique direito num grupo.
-- **Tela cheia** com barra flutuante compacta (trocar de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, minimizar, sair, desconectar).
+- **Tela cheia** com barra flutuante compacta (trocar de sessão, escala, resolução, teclado, Ctrl+Alt+Del, captura, monitor, fixar, minimizar, sair, desconectar). Clicar, segurar e arrastar a barra sai da tela cheia, como arrastar a barra de título de uma janela maximizada no Windows.
 - **Resolução automática** que acompanha o tamanho da janela; se o servidor não muda de resolução, a imagem é escalada. Resoluções fixas e personalizadas.
 - **Escalar** entre “ajustar à janela” e “tamanho real” sem reconectar.
 - **Captura do teclado**: atalhos vão para o computador remoto e o foco volta sozinho à sessão; layout ABNT2 no Windows remoto.
@@ -94,11 +94,12 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ### Arquivos
 - Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
 - No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
+- **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, ao colar no Linux arquivos copiados no Windows, aparece à direita da barra da sessão um aviso discreto com barra de progresso e porcentagem (azul copiando, verde concluída, vermelho interrompida). Ao passar o mouse, mostra a situação; ao clicar, abre uma janela com origem, destino, velocidade, tempo restante, a lista de arquivos e o aviso para **não fechar a janela de origem no Windows** até terminar, já que os arquivos são lidos do Windows durante a colagem.
 
 ### Atualizações
 - Ao abrir, o app consulta a **última versão publicada no GitHub** (no máximo uma vez por dia, em segundo plano).
 - Se houver versão nova, aparece um aviso no topo com o botão **Ver no GitHub** e um link na barra de status.
-- Em **Configurações → Sobre** há o botão **Verificar atualizações agora**; a verificação automática pode ser desligada em **Configurações → Geral**.
+- O botão **Verificar agora** fica em **Configurações → Geral**, junto da opção que liga ou desliga a verificação automática (e também em **Configurações → Sobre**).
 
 ### Diagnóstico e configurações
 - Página **Diagnóstico** com sistema, sessão gráfica, motores, dependências (instalação com um clique) e erros recentes.
@@ -307,6 +308,7 @@ RemoteScope/
 │   │   ├── monitor.py         # status Online/Instável/Offline com latência
 │   │   ├── wol.py             # Wake-on-LAN e descoberta do MAC
 │   │   ├── update.py          # verificação de versão nova nas releases do GitHub
+│   │   ├── clipcopy.py        # acompanha a cópia de arquivos do Windows (área de transferência do RDP)
 │   │   ├── secrets.py         # senhas no chaveiro do sistema (secret-tool)
 │   │   ├── backup.py          # exportar/importar .rsbackup criptografado
 │   │   ├── deps.py            # distro, sessão gráfica, motores externos e instalação de pacotes
@@ -317,6 +319,7 @@ RemoteScope/
 │   │   ├── page_connections.py# lista, painel, conexão rápida, abas, mosaico e tela cheia
 │   │   ├── sessions.py        # sessões RDP, VNC e SSH nas abas
 │   │   ├── sftp.py            # aba de arquivos (SFTP)
+│   │   ├── copyview.py        # aviso e janela de detalhes da cópia do Windows
 │   │   ├── sshflow.py         # ponte entre threads e interface para senha e chave SSH
 │   │   ├── dialogs.py         # editar conexão, senha, certificado, importar, Sobre
 │   │   ├── page_diag.py       # página Diagnóstico
@@ -339,8 +342,8 @@ RemoteScope/
 python3 -m pytest tests
 ```
 
-São 26 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
-cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup e verificação de atualizações;
+São 29 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup, verificação de atualizações e acompanhamento da cópia do Windows;
 `tests/test_ui.py` abre a janela principal e os diálogos.
 
 ---

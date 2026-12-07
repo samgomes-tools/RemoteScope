@@ -14,6 +14,7 @@ from .kit import ask, btn, message, vsep
 from ..core import monitor, secrets
 from . import icons, thumbs
 from ..core.profiles import PROTO_COLOR, PROTOCOLS, Connection, parse_address
+from .copyview import CopyDialog, CopyMonitor, CopyPill
 from .dialogs import ConnectionDialog, ask_password
 from .sessions import STATE_COLOR, make_session
 from .widgets import KeyVal, dot_icon, proto_icon, proto_pixmap
@@ -1072,6 +1073,11 @@ class FloatBar(QWidget):
         self.lat = QLabel()
         self.lat.setToolTip("Tempo de resposta do computador remoto")
         lay.addWidget(self.lat)
+        # clicar, segurar e arrastar a barra (o fundo, o nome da sessão ou a latência) sai da tela cheia,
+        # como arrastar a barra de título de uma janela maximizada no Windows
+        self._press = None
+        self.b_sess.installEventFilter(self)
+        self.lat.installEventFilter(self)
         lay.addWidget(self._sep())
 
         def ib(ico, tip, slot=None, checkable=False, color=None):
@@ -1111,6 +1117,66 @@ class FloatBar(QWidget):
         self.watch.timeout.connect(self._watch)
         self.expanded = True
         page.monitor.changed.connect(self._latency)
+
+    # ------------------------------------------------------------ arrastar para sair da tela cheia
+    def _drag_press(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self._press = ev.globalPosition().toPoint()
+            return True
+        return False
+
+    def _drag_move(self, ev):
+        if self._press is None or not ev.buttons() & Qt.LeftButton:
+            return False
+        if (ev.globalPosition().toPoint() - self._press).manhattanLength() < QApplication.startDragDistance() * 2:
+            return True
+        self._press = None
+        self.drag_out(ev.globalPosition().toPoint())
+        return True
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t == ev.Type.MouseButtonPress:
+            return self._drag_press(ev)
+        if t == ev.Type.MouseMove:
+            return self._drag_move(ev)
+        if t == ev.Type.MouseButtonRelease and self._press is not None:
+            self._press = None
+            if obj is self.b_sess:  # clique sem arrastar: abre a lista de sessões
+                self.b_sess.showMenu()
+            return True
+        return super().eventFilter(obj, ev)
+
+    def mousePressEvent(self, ev):
+        if not self._drag_press(ev):
+            super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        if not self._drag_move(ev):
+            super().mouseMoveEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        self._press = None
+        super().mouseReleaseEvent(ev)
+
+    def drag_out(self, gpos):
+        """Sai da tela cheia com a janela no tamanho normal, embaixo do mouse, e continua o arraste."""
+        win = self.page.window()
+        scr = win.geometry()
+        rx = (gpos.x() - scr.x()) / max(1, scr.width())  # mesma proporção horizontal da barra
+        win._was_max = False  # arrastar sempre volta ao tamanho normal (como no Windows)
+        if self.page.fullscreen:
+            self.page.toggle_fullscreen()
+
+        def follow():
+            from PySide6.QtGui import QCursor
+            g = win.frameGeometry()
+            cur = QCursor.pos()
+            win.move(int(cur.x() - g.width() * rx), max(0, cur.y() - 12))
+            h = win.windowHandle()
+            if h is not None and QGuiApplication.mouseButtons() & Qt.LeftButton:
+                h.startSystemMove()  # o gerenciador de janelas segue o mouse até soltar o botão
+        QTimer.singleShot(80, follow)
 
     def place(self):
         w = self.parentWidget().width()
@@ -1369,6 +1435,11 @@ class ConnectionsPage(QWidget):
         self.mosaic_current = None
         self.monitor = monitor.Monitor(settings["monitor_interval"], settings["monitor_enabled"])
         self.monitor.changed.connect(self._monitor_changed)
+        self._copy = None
+        self._copy_dismissed = None
+        self._copy_dlg = None
+        self.copy_monitor = CopyMonitor(self._rdp_pids, self)
+        self.copy_monitor.changed.connect(self._copy_changed)
         self.thumb_timer = QTimer(self)
         self.thumb_timer.setInterval(15000)
         self.thumb_timer.timeout.connect(self.capture_thumbs)
@@ -1500,6 +1571,11 @@ class ConnectionsPage(QWidget):
         vl.addWidget(self.v_icons)
         vl.addWidget(self.v_list)
         l.addWidget(self.view_w)
+        # aviso de cópia do Windows (área de transferência do RDP), sempre na ponta direita
+        self.copy_pill = CopyPill()
+        self.copy_pill.on_click = self.show_copy_details
+        l.addSpacing(6)
+        l.addWidget(self.copy_pill)
         return w
 
     def _toggle_panel(self, key, on):
@@ -2178,6 +2254,54 @@ class ConnectionsPage(QWidget):
         self.reload()
         self._update_tools()
         self.status_changed.emit()
+
+    # ------------------------------------------------------------ cópia do Windows
+    def _rdp_pids(self):
+        """{pid do FreeRDP: nome da sessão} das sessões RDP com o programa rodando."""
+        out = {}
+        for s in self.sessions:
+            p = getattr(s, "proc", None)
+            if s.proto == "RDP" and p is not None:
+                pid = int(p.processId() or 0)
+                if pid:
+                    out[pid] = s.conn.title()
+        return out
+
+    def _copy_changed(self, t):
+        self._copy = t
+        pill = self.copy_pill
+        if t is None or t.started == self._copy_dismissed or \
+                t.state == "done" and time.time() - t.finished > 8:
+            pill.hide()
+        else:
+            pill.set_transfer(t)
+            pill.show()
+            if t.state == "done":
+                QTimer.singleShot(8500, self._copy_hide_done)
+        if self._copy_dlg is not None and self._copy_dlg.isVisible() and t is not None:
+            self._copy_dlg.update_transfer(t)
+
+    def _copy_hide_done(self):
+        t = self._copy
+        if t is None or t.state == "done" and time.time() - t.finished > 8:
+            self.copy_pill.hide()
+
+    def show_copy_details(self):
+        t = self._copy
+        if t is None:
+            return
+        if self._copy_dlg is None or not self._copy_dlg.isVisible():
+            self._copy_dlg = CopyDialog(self.window(), t)
+            self._copy_dlg.finished.connect(self._copy_dialog_closed)
+            self._copy_dlg.show()
+        self._copy_dlg.raise_()
+        self._copy_dlg.activateWindow()
+
+    def _copy_dialog_closed(self, _=0):
+        t = self._copy
+        if t is not None and t.state != "copy":  # já foi visto: some da barra
+            self._copy_dismissed = t.started
+            self.copy_pill.hide()
 
     def close_all(self):
         for s in list(self.sessions):

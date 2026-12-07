@@ -167,6 +167,13 @@ class SettingsPage(QWidget):
         self._sep("general")
         self.upd = QCheckBox("Verificar ao abrir se há versão nova no GitHub (uma vez por dia)")
         self._checks("general", "Atualizações:", self.upd)
+        b_upd = btn("Verificar agora", None, lambda: self.window().check_updates(manual=True))
+        b_upd.setIcon(QIcon.fromTheme("view-refresh"))
+        b_upd.setToolTip("Consulta agora a última versão publicada no GitHub")
+        row = QHBoxLayout()
+        row.addWidget(b_upd)
+        row.addStretch(1)
+        self.forms["general"].addRow("", row)
 
         # Sessões
         self.embed = QCheckBox("Abrir RDP e SSH dentro das abas (como o KRDC)")

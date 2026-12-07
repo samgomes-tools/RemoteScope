@@ -391,3 +391,79 @@ def test_update_latest_release(monkeypatch):
         assert False, "deveria falhar"
     except OSError as e:
         assert "GitHub" in str(e)
+
+
+def test_clipcopy_find_mounts():
+    from remotescope.core import clipcopy
+    mi = ("51 27 0:41 / /tmp/FreeRDP.1370.0x7f4b380ca060 rw,nosuid,nodev,relatime - fuse /dev/fuse rw,user_id=0\n"
+          "52 27 0:42 / /run/user/1000/com.freerdp.client.cliprdr.88 rw - fuse.x /dev/fuse rw\n"
+          "53 27 0:43 / /tmp/FreeRDP.9.x rw - ext4 /dev/sda1 rw\n"
+          "54 27 0:44 / /tmp/com\\040espaco/FreeRDP.77.0x1 rw - fuse /dev/fuse rw\n")
+    assert clipcopy.find_mounts(mi) == {1370: "/tmp/FreeRDP.1370.0x7f4b380ca060",
+                                        88: "/run/user/1000/com.freerdp.client.cliprdr.88",
+                                        77: "/tmp/com espaco/FreeRDP.77.0x1"}
+
+
+_READER = r'''
+import os, sys, time
+src, dst, stop = sys.argv[1], sys.argv[2], int(sys.argv[3])
+n = 0
+for base, dirs, names in sorted(os.walk(src)):
+    for name in sorted(names):
+        p = os.path.join(base, name); rel = os.path.relpath(p, src)
+        out = os.path.join(dst, rel); os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(p, "rb") as f, open(out + ".part", "wb") as o:
+            while True:
+                b = f.read(64 * 1024)
+                if not b: break
+                o.write(b); o.flush(); n += 1
+                if stop and n >= stop: time.sleep(30)
+                time.sleep(0.02)
+        os.rename(out + ".part", out)
+'''
+
+
+def _copy_run(tmp_path, monkeypatch, stop, vanish=False):
+    import shutil
+    import subprocess
+    import sys
+    import time
+    from remotescope.core import clipcopy
+    src, dst = tmp_path / "FreeRDP.4242.0xabc", tmp_path / "Downloads"
+    (src / "pasta").mkdir(parents=True)
+    dst.mkdir()
+    for rel, kb in (("a.zip", 900), ("pasta/b.pdf", 100), ("pasta/c.pdf", 300), ("z.bak", 700)):
+        (src / rel).write_bytes(os.urandom(kb * 1024))
+    (tmp_path / "reader.py").write_text(_READER)
+    monkeypatch.setattr(clipcopy, "find_mounts", lambda mi=None: {4242: str(src)} if src.exists() else {})
+    monkeypatch.setattr(clipcopy, "descendants", lambda pid: {pid})
+    monkeypatch.setattr(clipcopy, "END_GRACE", 0.6)
+    w = clipcopy.Watcher()
+    r = subprocess.Popen([sys.executable, str(tmp_path / "reader.py"), str(src), str(dst), str(stop)])
+    seen_copy = False
+    try:
+        for _ in range(120):
+            t = w.poll({4242: "Escritório"})
+            if t and t.state == "copy" and t.percent() > 0:
+                seen_copy = True
+                assert t.destination == str(dst)
+                if vanish and t.percent() > 30:
+                    r.kill()
+                    shutil.rmtree(src)
+            if t and t.state != "copy":
+                break
+            time.sleep(0.15)
+    finally:
+        r.kill()
+    assert seen_copy and w.visible()
+    return t
+
+
+def test_clipcopy_progress_until_done(tmp_path, monkeypatch):
+    t = _copy_run(tmp_path, monkeypatch, stop=0)
+    assert t.state == "done" and t.percent() == 100 and t.counts() == (4, 4)
+
+
+def test_clipcopy_source_closed_is_error(tmp_path, monkeypatch):
+    t = _copy_run(tmp_path, monkeypatch, stop=0, vanish=True)
+    assert t.state == "error" and "janela" in t.reason and t.percent() < 100
