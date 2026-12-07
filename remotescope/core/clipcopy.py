@@ -14,6 +14,7 @@ import time
 # FreeRDP 3: /tmp/FreeRDP.<pid>.<endereço>; versões mais novas podem usar com.freerdp.client.cliprdr.<pid>
 _MOUNT_RE = re.compile(r"(?:^|/)(?:FreeRDP\.(\d+)\.[^/]*|com\.freerdp\.client\.cliprdr\.(\d+))$")
 END_GRACE = 2.5            # segundos sem leitores para considerar a cópia encerrada
+RELIST_EVERY = 5.0          # segundos entre releituras da pasta de cópia do FreeRDP
 
 APPS = {"dolphin": "Dolphin", "kioworker": "Dolphin (KDE)", "kio_file": "Dolphin (KDE)", "file.so": "Dolphin (KDE)",
         "kioslave5": "Dolphin (KDE)", "nautilus": "Arquivos (Nautilus)", "nemo": "Nemo", "caja": "Caja",
@@ -294,13 +295,24 @@ class Watcher:
             if t and t.state == "copy":
                 self._end(t, now, vanished=True)
             return self.transfer
+        if not (t and t.state == "copy"):
+            # sem arquivos copiados no Windows a pasta do FreeRDP fica vazia: nada a procurar (ler todos os
+            # processos do sistema a cada 0,7 s à toa pesa num desktop cheio de programas abertos)
+            try:
+                if not os.listdir(mount):
+                    return self.transfer
+            except OSError:
+                return self.transfer
         reads, writes = scan_open(mount, skip=fr_pids | {os.getpid()})
         if reads:
             if t is None or t.state != "copy" or mount != self._mount:
                 t = self.transfer = Transfer(list_files(mount), name)
+                t.listed_at = now
                 self._mount = mount
-            else:
-                # arquivos novos que apareceram (pastas ainda sendo listadas)
+            elif now - getattr(t, "listed_at", 0) >= RELIST_EVERY:
+                # arquivos novos que apareceram (pastas ainda sendo listadas). Cada listagem passa pelo FUSE do
+                # FreeRDP e pode buscar dados no Windows: de tempos em tempos, não a cada verificação.
+                t.listed_at = now
                 for rel, size in list_files(mount).items():
                     t.files.setdefault(rel, size)
             t.last_seen = now

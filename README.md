@@ -373,6 +373,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Barra da sessão enxuta:** mostra só os botões que servem para o tipo de sessão (no SSH, por exemplo, somem Escalar, Resolução e Ctrl+Alt+Del).
 - **Indicador da conexão** muda de cor pelo tempo de resposta: verde até 100 ms, amarelo até 200 ms, vermelho acima.
 - **Sobre:** agradecimento especial a Gustavo Freitas e Alexdenis Honorio.
+- **Travada depois de copiar na sessão remota:** o app não lê mais a área de transferência na hora em que ela muda (a sessão VNC recebe o texto só quando você entra nela), e o aviso de cópia do Windows só procura leitores quando há arquivos copiados e relê a pasta do FreeRDP a cada 5 s em vez de 0,7 s.
 
 ### 2.6.4
 - **Tela de conexão animada:** enquanto conecta, a aba mostra este computador e o remoto com os dados correndo entre eles, as etapas (procurando, conectando, entrando, abrindo a área de trabalho) e o tempo; fica verde ao conectar.

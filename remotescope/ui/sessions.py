@@ -685,6 +685,10 @@ class VNCView(QWidget):
         if k:
             self.s.client.key(k, down)
 
+    def focusInEvent(self, ev):
+        super().focusInEvent(ev)
+        self.s._local_clip()
+
     def focusOutEvent(self, ev):
         # solta os modificadores para não ficarem "presos" no remoto
         if self.s.client and not self.s.view_only:
@@ -717,7 +721,10 @@ class VNCSession(Session):
         self._pw_event = threading.Event()
         self._pw_value = None
         self._last_clip = None
-        QGuiApplication.clipboard().dataChanged.connect(self._local_clip)
+        self._clip_dirty = False
+        # só marca: ler a área de transferência na hora trava o app enquanto o dono dela responde (ex.: uma
+        # cópia feita na sessão RDP, que o FreeRDP busca no Windows). O texto vai para o VNC quando o foco entra.
+        QGuiApplication.clipboard().dataChanged.connect(self._clip_changed)
 
     def _make_view(self):
         self.vv = VNCView(self)
@@ -794,9 +801,25 @@ class VNCSession(Session):
         self._last_clip = text
         QGuiApplication.clipboard().setText(text)
 
+    def _clip_changed(self):
+        self._clip_dirty = True
+        if self.vv.hasFocus():  # já está na sessão VNC: manda agora
+            self._local_clip()
+
     def _local_clip(self):
-        t = QGuiApplication.clipboard().text()
-        if self.client and self.state == "connected" and t and t != self._last_clip and not self.view_only:
+        """Envia o texto copiado neste computador para o VNC (só quando a sessão recebe o foco)."""
+        if not self._clip_dirty or not self.client or self.state != "connected" or self.view_only:
+            return
+        cb = QGuiApplication.clipboard()
+        if cb.ownsClipboard():  # foi o próprio VNC que escreveu
+            self._clip_dirty = False
+            return
+        self._clip_dirty = False
+        md = cb.mimeData()
+        if md is None or not md.hasText():  # só texto: imagens e arquivos não vão pelo VNC
+            return
+        t = md.text()
+        if t and t != self._last_clip:
             self._last_clip = t
             self.client.clipboard(t)
 
