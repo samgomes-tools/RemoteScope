@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.4-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.7.0-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -92,7 +92,11 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 - **Wake-on-LAN**: botão *Ligar*, descoberta do MAC pela tabela ARP e opção de ligar sozinho ao conectar.
 
 ### Arquivos
-- Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
+- **Gerenciador de arquivos por SSH (SFTP), no estilo do WinSCP:** este computador à esquerda e o servidor à direita, cada lado com voltar/avançar/acima/pasta pessoal, caminho editável, ícones e tipos de arquivo, ordenação com as pastas em cima e rodapé com a seleção. Arraste entre os lados (ou do gerenciador de arquivos do sistema para o servidor).
+- Teclas como no WinSCP: **F2** renomear, **F4** editar, **F5** copiar, **F6** mover, **F7** nova pasta, **F8**/Delete excluir, **F9** permissões (chmod), **Tab** troca de lado, **Backspace** sobe uma pasta, **Ctrl+H** mostra os ocultos, **Ctrl+R** atualiza.
+- **Editar arquivo do servidor:** abre no programa padrão e, cada vez que você salva, o arquivo é enviado de volta sozinho.
+- Fila de transferências com progresso, velocidade e cancelar; aviso quando o arquivo já existe no destino (substituir ou pular).
+- Uma conexão SSH pode **abrir direto nos arquivos** (Editar conexão → SSH → *Ao conectar, abrir: Arquivos*); na conexão rápida, use `sftp://usuario@servidor`. O botão **Terminal SSH** abre o terminal da mesma conexão.
 - No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
 - **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, enquanto arquivos copiados no Windows estão sendo colados no Linux, aparece à direita da barra da sessão um botão azul **ⓘ Copiando**. Ao clicar, abre o aviso para **não fechar a janela de origem no Windows** enquanto copia (os arquivos são lidos do Windows durante a colagem), com origem, destino e a lista de arquivos. Quando a cópia acaba, o botão some.
 
@@ -146,7 +150,7 @@ Depois da primeira conexão, o painel mostra a miniatura da última imagem da se
 
 ### Arquivos (SFTP)
 
-Este computador à esquerda, o servidor à direita e a fila de transferências embaixo:
+Este computador à esquerda, o servidor à direita, a fila de transferências e a barra de teclas (F2 a F9) embaixo:
 
 ![Transferência de arquivos por SFTP](docs/screenshots/arquivos-sftp.png)
 
@@ -196,11 +200,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.6.4-x86_64.AppImage
+chmod +x RemoteScope-2.7.0-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.6.4-x86_64.AppImage
+./RemoteScope-2.7.0-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -319,7 +323,7 @@ RemoteScope/
 │   │   ├── window.py          # janela principal e atalhos
 │   │   ├── page_connections.py# lista, painel, conexão rápida, abas, mosaico e tela cheia
 │   │   ├── sessions.py        # sessões RDP, VNC e SSH nas abas
-│   │   ├── sftp.py            # aba de arquivos (SFTP)
+│   │   ├── sftp.py            # gerenciador de arquivos SFTP (estilo WinSCP)
 │   │   ├── copyview.py        # aviso e janela de detalhes da cópia do Windows
 │   │   ├── sshflow.py         # ponte entre threads e interface para senha e chave SSH
 │   │   ├── dialogs.py         # editar conexão, senha, certificado, importar, Sobre
@@ -343,7 +347,7 @@ RemoteScope/
 python3 -m pytest tests
 ```
 
-São 33 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+São 35 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
 cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup, verificação de atualizações e acompanhamento da cópia do Windows;
 `tests/test_ui.py` abre a janela principal e os diálogos.
 
@@ -362,6 +366,13 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ---
 
 ## Histórico de versões
+
+### 2.7.0
+- **Gerenciador de arquivos por SSH no estilo do WinSCP:** dois lados com navegação própria, teclas F2–F9, editar arquivo do servidor com envio automático ao salvar, permissões (chmod), mover, ocultos e aviso de arquivo existente. Conexões SSH podem abrir direto nos arquivos, e `sftp://` funciona na conexão rápida.
+- **Terminal SSH com o visual do KDE:** cores do esquema Breeze do Konsole, cursor azul do Plasma, margem interna e fundo da aba na mesma cor do terminal.
+- **Barra da sessão enxuta:** mostra só os botões que servem para o tipo de sessão (no SSH, por exemplo, somem Escalar, Resolução e Ctrl+Alt+Del).
+- **Indicador da conexão** muda de cor pelo tempo de resposta: verde até 100 ms, amarelo até 200 ms, vermelho acima.
+- **Sobre:** agradecimento especial a Gustavo Freitas e Alexdenis Honorio.
 
 ### 2.6.4
 - **Tela de conexão animada:** enquanto conecta, a aba mostra este computador e o remoto com os dados correndo entre eles, as etapas (procurando, conectando, entrando, abrindo a área de trabalho) e o tempo; fica verde ao conectar.

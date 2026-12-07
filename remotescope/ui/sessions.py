@@ -880,19 +880,20 @@ class EmbedHost(QWidget):
 
     resized = Signal()
 
-    def __init__(self):
+    def __init__(self, bg="#000000"):
         super().__init__()
+        self.bg = bg
         self.setAttribute(Qt.WA_NativeWindow, True)
         self.setAttribute(Qt.WA_DontCreateNativeAncestors, True)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet("background:#000000;")
+        self.setStyleSheet(f"background:{bg};")
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMinimumSize(320, 200)
 
     def paintEvent(self, ev):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#000000"))
+        p.fillRect(self.rect(), QColor(self.bg))
         p.end()
 
     def wid(self):
@@ -912,6 +913,7 @@ class EmbedHost(QWidget):
 
 class ProcessSession(Session):
     """Base das sessões que rodam um programa externo dentro da aba."""
+    BG = "#000000"  # fundo em volta da janela embutida
 
     def __init__(self, *a, **kw):
         self.proc = None
@@ -949,15 +951,15 @@ class ProcessSession(Session):
         return False
 
     def _make_view(self):
-        self.host = EmbedHost()
+        self.host = EmbedHost(self.BG)
         self.area = QScrollArea()
         self.area.setWidget(self.host)
         self.area.setWidgetResizable(True)
         self.area.setAlignment(Qt.AlignCenter)
         self.area.setObjectName("EmbedArea")
-        self.area.setStyleSheet("QScrollArea#EmbedArea { background:#000; border:none; }")
+        self.area.setStyleSheet(f"QScrollArea#EmbedArea {{ background:{self.BG}; border:none; }}")
         self.area.viewport().setObjectName("EmbedViewport")
-        self.area.viewport().setStyleSheet("QWidget#EmbedViewport { background:#000; }")
+        self.area.viewport().setStyleSheet(f"QWidget#EmbedViewport {{ background:{self.BG}; }}")
         return self.area
 
     def can_embed(self):
@@ -1431,6 +1433,7 @@ class RDPSession(ProcessSession):
 
 class SSHSession(ProcessSession):
     proto = "SSH"
+    BG = ssh.TERM_BG  # o fundo da aba some atrás do terminal (mesma cor)
 
     def supports(self, feature):
         return feature in ("screenshot", "fullscreen", "grab")

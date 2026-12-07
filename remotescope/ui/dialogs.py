@@ -455,7 +455,10 @@ class ConnectionDialog(Dialog):
         self.cmd.setPlaceholderText("opcional, ex.: htop")
         self.x11fwd = QCheckBox("Encaminhar X11 (-X)")
         self.x11fwd.setChecked(c.ssh_x11)
+        self.ssh_open = _combo([("Terminal", "terminal"),
+                                ("Arquivos (SFTP, como o WinSCP)", "files")], c.ssh_open)
         _section(f, "Login e terminal", first=True)
+        f.addRow("Ao conectar, abrir", self.ssh_open)
         f.addRow("Chave privada", hk)
         f.addRow("Comando ao entrar", self.cmd)
         f.addRow("", self.x11fwd)
@@ -774,6 +777,7 @@ class ConnectionDialog(Dialog):
         c.ssh_key = self.key.text().strip()
         c.ssh_command = self.cmd.text().strip()
         c.ssh_x11 = self.x11fwd.isChecked()
+        c.ssh_open = self.ssh_open.currentData()
         c.notes = self.notes.toPlainText()
         c.tunnel = self.tunnel.text().strip() if c.protocol != "SSH" else ""
         c.tunnel_key = self.tkey.text().strip()

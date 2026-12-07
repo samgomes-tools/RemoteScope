@@ -2,7 +2,7 @@
 Name=remotescope-breeze-dark
 Comment=Subconjunto do Breeze (KDE, LGPL) usado pelo RemoteScope
 Inherits=hicolor
-Directories=actions/16,actions/22,actions/32,actions/64,apps/16,apps/22,apps/32,apps/48,apps/64,devices/16,devices/22,devices/64,emblems/16,emblems/22,places/16,places/22,places/32,places/48,places/64,preferences/22,preferences/32,status/16,status/22,status/32,status/48,status/64
+Directories=actions/16,actions/22,actions/32,actions/64,apps/16,apps/22,apps/32,apps/48,apps/64,devices/16,devices/22,devices/64,emblems/16,emblems/22,mimetypes/16,mimetypes/22,mimetypes/32,mimetypes/64,places/16,places/22,places/32,places/48,places/64,preferences/22,preferences/32,status/16,status/22,status/32,status/48,status/64
 
 [actions/16]
 Size=16
@@ -58,6 +58,22 @@ Type=Fixed
 
 [emblems/22]
 Size=22
+Type=Fixed
+
+[mimetypes/16]
+Size=16
+Type=Fixed
+
+[mimetypes/22]
+Size=22
+Type=Fixed
+
+[mimetypes/32]
+Size=32
+Type=Fixed
+
+[mimetypes/64]
+Size=64
 Type=Fixed
 
 [places/16]

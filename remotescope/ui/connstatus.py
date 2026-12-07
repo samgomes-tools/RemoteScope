@@ -23,6 +23,16 @@ def bars_for(ms):
     return 1
 
 
+def color_for(ms, unstable=False):
+    """Cor pelo tempo de resposta: verde até 100 ms, amarelo até 200 ms, vermelho acima (ou sem resposta).
+    Com perdas (instável), nunca fica verde."""
+    if ms is None or ms > 200:
+        return theme.ERROR
+    if ms > 100 or unstable:
+        return theme.WARN
+    return theme.GREEN
+
+
 def fmt_duration(sec):
     sec = int(sec)
     h, r = divmod(sec, 3600)
@@ -32,7 +42,8 @@ def fmt_duration(sec):
 
 class ConnIndicator(QFrame):
     """Mostra o estado da sessão aberta: conectando (barras acendendo em sequência), conectado com o ping
-    (verde, amarelo ou vermelho; as barras acesas acompanham o tempo de resposta) ou desconectado."""
+    (as barras acesas e a cor acompanham o tempo de resposta: verde até 100 ms, amarelo até 200 ms, vermelho
+    acima) ou desconectado."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -84,9 +95,10 @@ class ConnIndicator(QFrame):
                 self.text.setText(f"<span style='color:{color}; font-weight:600'>Conectado</span>")
             else:
                 ms = st.last if st.state != monitor.OFFLINE else None
-                color = monitor.COLOR[st.state]
+                unstable = st.state == monitor.UNSTABLE
+                color = color_for(ms, unstable)
                 lvl = bars_for(ms)
-                if st.state == monitor.UNSTABLE:
+                if unstable:
                     lvl = min(lvl, 2) or 1
                 self.bars.set_state(lvl, color)
                 txt = monitor.fmt_ms(ms) if ms is not None else "sem resposta"

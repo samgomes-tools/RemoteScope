@@ -202,6 +202,10 @@ class SidePanel(QWidget):
             w.setVisible(c is not None and saved)  # conexão rápida: só salvar ou excluir
         self.b_wake.setVisible(bool(c and c.wol_mac and saved))
         self.b_files.setVisible(bool(c and c.protocol == "SSH"))
+        if c and c.protocol == "SSH":
+            term = getattr(c, "ssh_open", "terminal") == "files"  # o Conectar já abre os arquivos
+            self.b_files.setText("Terminal" if term else "Arquivos")
+            self.b_files.setToolTip("Abrir um terminal SSH" if term else "Transferir arquivos (SFTP)")
         self.b_save.setVisible(c is not None and not saved)
         self._relayout()
         self.show_status(c)
@@ -1624,7 +1628,7 @@ class ConnectionsPage(QWidget):
     def _quick_detect(self, text):
         t = text.strip().lower()
         for p in PROTOCOLS:
-            if t.startswith(p.lower() + "://"):
+            if t.startswith(p.lower() + "://") or (p == "SSH" and t.startswith("sftp://")):
                 self.q_proto.setCurrentIndex(PROTOCOLS.index(p))
 
     def import_remmina(self):
@@ -1707,7 +1711,10 @@ class ConnectionsPage(QWidget):
             if c.wol_mac:
                 m.addAction(QIcon.fromTheme("system-shutdown"), "Ligar (Wake-on-LAN)", self.wake_selected)
             if c.protocol == "SSH":
-                m.addAction(QIcon.fromTheme("folder-remote"), "Arquivos (SFTP)", self.files_selected)
+                if getattr(c, "ssh_open", "terminal") == "files":
+                    m.addAction(QIcon.fromTheme("utilities-terminal"), "Terminal SSH", self.terminal_selected)
+                else:
+                    m.addAction(QIcon.fromTheme("folder-remote"), "Arquivos (SFTP)", self.files_selected)
             m.addAction(QIcon.fromTheme("view-refresh"), "Verificar status agora", lambda: self.monitor.refresh(c.id))
         else:
             m.addAction(I("plus"), "Salvar na lista…", self.save_recent)
@@ -1874,23 +1881,28 @@ class ConnectionsPage(QWidget):
         proto, host, port, user = parse_address(text, self.q_proto.currentData())
         if not host:
             return
+        files = True if text.lower().startswith("sftp://") else None  # sftp:// abre o gerenciador de arquivos
         # reaproveita uma conexão salva ou recente com o mesmo endereço
         for c in self.store.items + self.store.recent:
             if c.protocol == proto and c.host == host and (c.real_port() == (port or c.real_port())) \
                     and (not user or c.username == user):
-                self.open(c)
+                self.open(c, files)
                 return
         c = Connection(protocol=proto, host=host, port=port, username=user, name="")
         c.rdp_cert = "ignore" if self.settings["rdp_ignore_cert"] else "tofu"
         c.scale = bool(self.settings["scale_default"])
-        self.open(c)
+        self.open(c, files)
 
     def connect_selected(self):
         c = self.selected()
         if c:
             self.open(c)
 
-    def open(self, c, files=False):
+    def open(self, c, files=None):
+        """Abre a sessão. files: True = gerenciador de arquivos (SFTP), False = terminal/tela;
+        None = o que a conexão pede (SSH pode estar configurado para abrir os arquivos)."""
+        if files is None:
+            files = c.protocol == "SSH" and getattr(c, "ssh_open", "terminal") == "files"
         kind = "SFTP" if files else c.protocol
         for s in self.sessions:
             if s.conn.id == c.id and s.proto == kind and s.is_active():
@@ -1943,9 +1955,18 @@ class ConnectionsPage(QWidget):
         return self.open(c, files=True)
 
     def files_selected(self):
+        """Botão Arquivos/Terminal do painel: abre o que o Conectar não abre."""
         c = self.selected()
         if c and c.protocol == "SSH":
-            self.open_files(c)
+            if getattr(c, "ssh_open", "terminal") == "files":
+                self.open(c, files=False)
+            else:
+                self.open_files(c)
+
+    def terminal_selected(self):
+        c = self.selected()
+        if c and c.protocol == "SSH":
+            self.open(c, files=False)
 
     def files_current(self):
         from PySide6.QtCore import QUrl
@@ -2187,6 +2208,13 @@ class ConnectionsPage(QWidget):
         files_tab = bool(s and s.proto == "SFTP")
         for b in self.session_tools:
             b.setVisible(not home and (not files_tab or b is self.t_disc))
+        if s is not None and not files_tab:
+            # só os botões que servem para este tipo de sessão (ex.: SSH não tem escala, resolução nem Ctrl+Alt+Del)
+            for b, feat in ((self.t_scale, "scale"), (self.t_view, "view_only"), (self.t_grab, "grab"),
+                            (self.t_shot, "screenshot"), (self.t_cad, "cad"), (self.t_full, "fullscreen")):
+                b.setVisible(s.supports(feat))
+            self.t_res.setVisible(s.proto == "RDP")
+            self.t_files.setVisible(s.proto in ("RDP", "SSH"))
         self.sep_sess.setVisible(False)
         c = self.selected()
         self.t_edit.setEnabled(home and bool(c) and self.store.is_saved(c))

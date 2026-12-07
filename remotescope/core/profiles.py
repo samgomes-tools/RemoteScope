@@ -71,6 +71,7 @@ class Connection:
     ssh_key_only: bool = False
     ssh_agent_forward: bool = False
     ssh_jump: str = ""             # ProxyJump: usuario@bastiao:porta
+    ssh_open: str = "terminal"     # ao conectar: terminal ou files (gerenciador de arquivos SFTP)
     # túnel SSH (RDP/VNC passando por um servidor SSH): "usuario@servidor:porta"
     tunnel: str = ""
     tunnel_key: str = ""
@@ -126,9 +127,11 @@ def parse_address(text, protocol):
     Retorna (protocolo, host, porta, usuario)."""
     t = text.strip()
     user = ""
-    m = re.match(r"^(rdp|vnc|ssh)://(.*)$", t, re.I)
+    m = re.match(r"^(rdp|vnc|ssh|sftp)://(.*)$", t, re.I)
     if m:
         protocol, t = m.group(1).upper(), m.group(2)
+        if protocol == "SFTP":  # arquivos por SSH
+            protocol = "SSH"
     t = t.rstrip("/")
     if "@" in t:
         user, t = t.rsplit("@", 1)

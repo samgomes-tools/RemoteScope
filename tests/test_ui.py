@@ -46,3 +46,44 @@ def test_main_window_and_dialogs(tmp_path, monkeypatch):
     w.p_conn.monitor.stop()
     w.p_conn.close_all()
     w.close()
+
+
+def test_files_pane_and_ssh_open(tmp_path, monkeypatch):
+    """Tela de arquivos (SFTP): lista local com ".." e pastas sempre em cima, ocultos escondidos,
+    e conexões SSH que abrem direto nos arquivos."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    _app()
+    from PySide6.QtCore import Qt
+    from remotescope.core.profiles import Connection, parse_address
+    from remotescope.ui import sftp
+    (tmp_path / "b-pasta").mkdir()
+    (tmp_path / "a.txt").write_text("x" * 10)
+    (tmp_path / "z.pdf").write_text("y")
+    (tmp_path / ".oculto").write_text("z")
+    p = sftp.FilePane("local", "Este computador", "computer")
+    p.fill(str(tmp_path), sftp.local_list(str(tmp_path)))
+    names = lambda: [p.tree.topLevelItem(i).text(0) for i in range(p.tree.topLevelItemCount())]  # noqa: E731
+    assert names() == ["..", "b-pasta", "a.txt", "z.pdf"]
+    p.tree.sortByColumn(0, Qt.DescendingOrder)
+    assert names() == ["..", "b-pasta", "z.pdf", "a.txt"]  # ".." e pastas continuam em cima
+    p.set_hidden(True)
+    assert ".oculto" in names()
+    assert "pasta" in p.foot.text()
+    # permissões
+    d = sftp.PermDialog(None, ["a.txt"], 0o640)
+    assert d.octal.text() == "640"
+    d._from_octal("755")
+    assert d.mode() == 0o755
+    # SSH pode abrir direto no gerenciador de arquivos; sftp:// também
+    assert Connection(protocol="SSH").ssh_open == "terminal"
+    assert parse_address("sftp://root@srv:2222", "RDP") == ("SSH", "srv", 2222, "root")
+
+
+def test_conn_indicator_colors():
+    _app()
+    from remotescope.ui import theme
+    from remotescope.ui.connstatus import bars_for, color_for
+    assert color_for(20) == theme.GREEN and color_for(100) == theme.GREEN
+    assert color_for(150) == theme.WARN and color_for(30, unstable=True) == theme.WARN
+    assert color_for(250) == theme.ERROR and color_for(None) == theme.ERROR
+    assert [bars_for(x) for x in (10, 80, 150, 400)] == [4, 3, 2, 1]
