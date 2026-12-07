@@ -1282,7 +1282,6 @@ class RDPSession(ProcessSession):
             return int(m.group(1)), int(m.group(2))
         return self.server_fixed()
 
-    remote_size = remote_fixed
 
     def on_child_ready(self):
         rf = self.remote_fixed()

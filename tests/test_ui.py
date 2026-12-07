@@ -42,7 +42,6 @@ def test_main_window_and_dialogs(tmp_path, monkeypatch):
     c, pw, _ = d.result_values()
     assert (c.host, c.port, c.username, pw) == ("novo", 3390, "adm", None)
     d.close()
-    dialogs.AboutDialog(w, w.env).close()
     assert t.headerItem().text(1) == "Status"
     w.p_conn.monitor.stop()
     w.p_conn.close_all()

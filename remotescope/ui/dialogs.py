@@ -1,8 +1,6 @@
-"""Diálogos: editar conexão, senha, importar, Sobre."""
+"""Diálogos: editar conexão, senha, importar."""
 import re
 import os
-import platform
-import sys
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
@@ -12,10 +10,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
 from . import icons, theme
 from .kit import Dialog, InlineMessage, btn
 
-from ..app import APP_NAME, AUTHOR, VERSION
 from ..core import secrets
 from ..core.profiles import DEFAULT_PORT, PROTO_DESC, PROTOCOLS, Connection, parse_address
-from .widgets import KeyVal, logo_pixmap, proto_icon, proto_pixmap
+from .widgets import proto_icon, proto_pixmap
 
 RESOLUTIONS = [  # (texto, valor); valor "auto" = acompanha o tamanho da aba. Só as mais usadas.
     ("Ajustar à aba (automática)", "auto"),
@@ -1008,59 +1005,6 @@ class ImportDialog(Dialog):
     def chosen(self):
         return [self.list.item(i).data(Qt.UserRole) for i in range(self.list.count())
                 if self.list.item(i).checkState() == Qt.Checked]
-
-
-class AboutDialog(Dialog):
-    def __init__(self, parent, env=None):
-        super().__init__(parent, "Sobre", "", width=560)
-        top = QHBoxLayout()
-        top.setSpacing(18)
-        lg = QLabel()
-        lg.setPixmap(logo_pixmap(84))
-        top.addWidget(lg, 0, Qt.AlignTop)
-        col = QVBoxLayout()
-        col.setSpacing(4)
-        n = QLabel(APP_NAME)
-        n.setStyleSheet(f"color:{theme.TITLE}; font-size:20pt;")
-        col.addWidget(n)
-        v = QLabel(f"Versão {VERSION}")
-        v.setObjectName("Muted")
-        col.addWidget(v)
-        d = QLabel("Acesso remoto para Linux: RDP, VNC e SSH em abas, com conexões salvas, "
-                   "importação do Remmina e senhas no chaveiro do sistema.")
-        d.setWordWrap(True)
-        col.addSpacing(6)
-        col.addWidget(d)
-        dev = QLabel(f"Desenvolvido por {AUTHOR}")
-        dev.setStyleSheet(f"color:{theme.ACCENT}; font-weight:700; font-size:11pt;")
-        col.addSpacing(8)
-        col.addWidget(dev)
-        top.addLayout(col, 1)
-        self.body.addLayout(top)
-        sec = QLabel("Sistema")
-        sec.setObjectName("Section")
-        self.body.addSpacing(6)
-        self.body.addWidget(sec)
-        kv = KeyVal()
-        from PySide6 import __version__ as pyside_ver
-        from PySide6.QtCore import qVersion
-        from PySide6.QtGui import QGuiApplication
-        if env:
-            kv.set("Distribuição", env.distro["name"])
-            kv.set("Sessão", f"{env.session['kind']}" + (f" · {env.session['desktop']}" if env.session['desktop'] else "")
-                   + f" · janela via {'XWayland' if QGuiApplication.platformName() == 'xcb' and env.session['wayland'] else ('X11' if QGuiApplication.platformName() == 'xcb' else QGuiApplication.platformName())}")
-            fr = env.freerdp
-            kv.set("Motor RDP", f"FreeRDP {fr['version']} ({fr['bin']})" if fr else "não instalado",
-                   None if fr else theme.ERROR)
-            kv.set("Motor VNC", "embutido (RFB 3.8, Tight/ZRLE)")
-            kv.set("Motor SSH", f"OpenSSH {env.ssh['version']}" if env.ssh else "não instalado",
-                   None if env.ssh else theme.ERROR)
-        kv.set("Kernel", platform.release())
-        kv.set("Python / Qt", f"{platform.python_version()} / Qt {qVersion()} (PySide {pyside_ver})")
-        kv.set("Executando", os.environ.get("AppImage") or sys.argv[0])
-        self.kv = kv
-        self.body.addWidget(kv)
-        self.add_button("Fechar", "blue", self.accept).setDefault(True)
 
 
 class BackupPasswordDialog(Dialog):

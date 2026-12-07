@@ -184,28 +184,6 @@ def ask(parent, title, text, yes="Confirmar", no="Cancelar", kind="warn", yes_ki
     return m.clickedButton() is y
 
 
-def _msg_dialog(parent, title, text, kind, details=None):
-    """Usado pelas ferramentas de captura de tela."""
-    d = Dialog(parent, title)
-    row = QHBoxLayout()
-    ic = QLabel()
-    ic.setPixmap(QIcon.fromTheme({"error": "dialog-error", "warn": "dialog-warning"}.get(kind, "dialog-information"))
-                 .pixmap(48, 48))
-    row.addWidget(ic, 0, Qt.AlignTop)
-    col = QVBoxLayout()
-    t = QLabel(text)
-    t.setWordWrap(True)
-    col.addWidget(t)
-    if details:
-        dd = QLabel(details)
-        dd.setObjectName("Muted")
-        dd.setWordWrap(True)
-        col.addWidget(dd)
-    row.addLayout(col, 1)
-    d.body.addLayout(row)
-    return d
-
-
 _MSG_ICON = {"info": "dialog-information", "warn": "dialog-warning", "error": "dialog-error",
              "ok": "dialog-positive"}
 

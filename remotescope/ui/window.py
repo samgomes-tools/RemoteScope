@@ -17,7 +17,7 @@ from ..core.monitor import fmt_ms
 from ..core.deps import Env
 from ..core.profiles import Store
 from ..core.settings import Settings
-from .dialogs import AboutDialog, BackupPasswordDialog, ImportDialog
+from .dialogs import BackupPasswordDialog, ImportDialog
 from .page_connections import ConnectionsPage
 from .page_diag import DiagPage
 from .page_settings import SettingsPage
@@ -85,7 +85,12 @@ class MainWindow(QMainWindow):
         self._update_sig = _UpdateSignal(self)
         self._update_sig.done.connect(self._update_result)
 
-        self.p_conn.status_changed.connect(self._update_status)
+        # várias mudanças de status seguidas (o monitor testando muitas conexões) viram uma atualização só
+        self._status_soon = QTimer(self)
+        self._status_soon.setSingleShot(True)
+        self._status_soon.setInterval(120)
+        self._status_soon.timeout.connect(self._update_status)
+        self.p_conn.status_changed.connect(lambda: self._status_soon.isActive() or self._status_soon.start())
         self.p_conn.log.connect(self.p_diag.log)
         self.p_conn.session_failed.connect(self.p_diag.add_error)
         self.p_conn.fullscreen_changed.connect(self._fullscreen)
@@ -526,9 +531,6 @@ class MainWindow(QMainWindow):
         message(self, "Importar", txt, "ok" if added else "warn", "\n".join(det) or None)
 
     # ------------------------------------------------------------ fechar
-    def about(self):
-        AboutDialog(self, self.env).exec()
-
     def closeEvent(self, ev):
         n = sum(1 for s in self.p_conn.sessions if s.state == "connected")
         if n and self.settings["confirm_disconnect"]:

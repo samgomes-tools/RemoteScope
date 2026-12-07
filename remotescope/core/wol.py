@@ -3,7 +3,6 @@ import re
 import socket
 import subprocess
 
-MAC_RE = re.compile(r"^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$", re.I)
 
 
 def normalize_mac(mac):

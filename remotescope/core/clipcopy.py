@@ -13,7 +13,6 @@ import time
 
 # FreeRDP 3: /tmp/FreeRDP.<pid>.<endereço>; versões mais novas podem usar com.freerdp.client.cliprdr.<pid>
 _MOUNT_RE = re.compile(r"(?:^|/)(?:FreeRDP\.(\d+)\.[^/]*|com\.freerdp\.client\.cliprdr\.(\d+))$")
-MIN_BYTES = 256 * 1024     # abaixo disso (miniaturas, prévias) não mostra aviso
 END_GRACE = 2.5            # segundos sem leitores para considerar a cópia encerrada
 
 APPS = {"dolphin": "Dolphin", "kioworker": "Dolphin (KDE)", "kio_file": "Dolphin (KDE)", "file.so": "Dolphin (KDE)",
@@ -182,7 +181,6 @@ class Transfer:
         self.last_seen = time.time()
         self.active_polls = 0              # verificações seguidas com arquivo da área de transferência aberto
         self.shown = False                 # já virou aviso na tela (então o fim também é mostrado)
-        self._speed = []                   # (tempo, bytes) para a velocidade
 
     @property
     def total(self):
@@ -208,16 +206,6 @@ class Transfer:
             return 100
         t = self.total
         return min(99, int(self.done_bytes() * 100 / t)) if t else 0
-
-    def speed(self):
-        if len(self._speed) < 2:
-            return 0.0
-        (t0, b0), (t1, b1) = self._speed[0], self._speed[-1]
-        return (b1 - b0) / (t1 - t0) if t1 > t0 else 0.0
-
-    def eta(self):
-        s = self.speed()
-        return (self.total - self.done_bytes()) / s if s > 0 else None
 
     def file_state(self, rel):
         """(situação, %): done, copy, wait ou error."""
@@ -266,18 +254,35 @@ class Transfer:
 class Watcher:
     """Consultado de tempos em tempos (de uma thread). poll(pids) devolve o Transfer atual ou None."""
 
+    FAMILY_TTL = 10.0  # segundos que a árvore de processos de uma sessão fica guardada
+
     def __init__(self):
         self.transfer = None
         self._mount = None
+        self._families = {}  # pid da sessão -> (quando, pids da família)
+
+    def _family(self, spid, now):
+        """Processos da sessão, relidos de /proc só a cada FAMILY_TTL (ler /proc inteiro a cada 0,7 s pesa)."""
+        hit = self._families.get(spid)
+        if hit and now - hit[0] < self.FAMILY_TTL:
+            return hit[1]
+        fam = descendants(spid)
+        self._families[spid] = (now, fam)
+        return fam
 
     def poll(self, sessions):
         """sessions: {pid do processo do FreeRDP: nome da sessão}."""
         now = time.time()
         mounts = find_mounts()
         mount, name, fr_pids = None, "", set()
+        for gone in set(self._families) - set(sessions or ()):
+            del self._families[gone]
         if mounts and sessions:
             for spid, sname in sessions.items():
-                family = descendants(spid)
+                if spid in mounts:  # caso comum: o próprio FreeRDP monta a pasta, sem precisar ler /proc
+                    mount, name, fr_pids = mounts[spid], sname, self._family(spid, now)
+                    break
+                family = self._family(spid, now)
                 for mpid, path in mounts.items():
                     if mpid in family:
                         mount, name, fr_pids = path, sname, family
@@ -318,8 +323,6 @@ class Watcher:
             if not t.shown:
                 t.shown = bool(t.destination or t.active_polls >= 3 or
                                max(t.progress.values(), default=0) >= 1 << 20)
-            t._speed.append((now, t.done_bytes()))
-            t._speed = [x for x in t._speed if now - x[0] <= 6] or t._speed[-1:]
         elif t and t.state == "copy":
             t.closed |= t.opened
             if now - t.last_seen >= END_GRACE:

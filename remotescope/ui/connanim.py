@@ -18,7 +18,7 @@ def _col(c, a=1.0):
 
 
 class _Animated(QWidget):
-    """Base: um relógio de ~30 quadros por segundo que só anda enquanto o widget está visível."""
+    """Base: um relógio de ~30 quadros por segundo que só anda enquanto o widget está visível e animando."""
     FPS = 30
 
     def __init__(self, parent=None):
@@ -139,8 +139,8 @@ class ConnectAnim(_Animated):
 
 
 class SignalBars(_Animated):
-    """Quatro barras de sinal. Conectado: acesas conforme o ping, com um brilho passando e um pulso a cada
-    medição nova. Conectando: acendem uma a uma em sequência."""
+    """Quatro barras de sinal. Conectado: acesas conforme o tempo de resposta (sem animação nenhuma, só redesenha
+    quando o número de barras ou a cor mudam). Conectando: acendem uma a uma em sequência."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -148,33 +148,22 @@ class SignalBars(_Animated):
         self.level = 0           # 0 a 4 barras acesas
         self.color = theme.MUTED
         self.sweeping = False    # conectando / reconectando
-        self._pulse_at = -10.0
 
     def set_state(self, level, color, sweeping=False):
-        changed = (level, color, sweeping) != (self.level, self.color, self.sweeping)
+        if (level, color, sweeping) == (self.level, self.color, self.sweeping):
+            return
         self.level, self.color, self.sweeping = level, color, sweeping
-        if changed:
-            self._sync_timer()
-            self.update()
-
-    def pulse(self):
-        """Uma medição nova chegou: uma onda sai das barras."""
-        self._pulse_at = time.monotonic() - self._t0
         self._sync_timer()
+        self.update()
+
+    def animating(self):
+        return self.sweeping
 
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         col = QColor(self.color)
-        # pulso: anel que cresce e some atrás das barras
-        age = self.t - self._pulse_at
-        if 0 <= age < 0.9:
-            k = age / 0.9
-            p.setPen(Qt.NoPen)
-            p.setBrush(_col(col, 0.35 * (1 - k)))
-            r = 4 + k * 12
-            p.drawEllipse(QPointF(w / 2, h / 2), r, r)
         bw, gap = 4, 2
         x0 = (w - (4 * bw + 3 * gap)) / 2
         for i in range(4):
@@ -182,13 +171,9 @@ class SignalBars(_Animated):
             r = QRectF(x0 + i * (bw + gap), h - 2 - bh, bw, bh)
             if self.sweeping:
                 ph = (self.t * 1.6 - i * 0.22) % 1.0
-                a = 0.25 + 0.75 * max(0.0, math.sin(ph * math.pi))
-                c = _col(col, a)
+                c = _col(col, 0.25 + 0.75 * max(0.0, math.sin(ph * math.pi)))
             elif i < self.level:
-                # brilho passando pelas barras de vez em quando
-                ph = (self.t * 0.5) % 1.6 - i * 0.12
-                shine = max(0.0, math.sin(min(max(ph, 0), 1) * math.pi)) if 0 <= ph <= 1 else 0.0
-                c = QColor(col).lighter(100 + int(45 * shine))
+                c = col
             else:
                 c = _col(theme.MUTED, 0.28)
             p.setPen(Qt.NoPen)

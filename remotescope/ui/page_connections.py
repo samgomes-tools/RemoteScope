@@ -1584,14 +1584,6 @@ class ConnectionsPage(QWidget):
         l.addWidget(self.conn_ind)
         return w
 
-    def _toggle_panel(self, key, on):
-        self.settings[key] = on
-        self.settings.save()
-        if key == "places_panel":
-            self.home.toggle_places(on)
-        else:
-            self.home.toggle_info(on)
-
     def _quickbar(self):
         w = QWidget()
         w.setObjectName("QuickBar")

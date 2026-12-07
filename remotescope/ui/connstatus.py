@@ -1,4 +1,4 @@
-"""Indicador da conexão na barra da sessão (canto direito): barras de sinal animadas e o ping colorido."""
+"""Indicador da conexão na barra da sessão (canto direito): barras de sinal e o ping colorido."""
 import html
 import time
 
@@ -32,7 +32,7 @@ def fmt_duration(sec):
 
 class ConnIndicator(QFrame):
     """Mostra o estado da sessão aberta: conectando (barras acendendo em sequência), conectado com o ping
-    (verde, amarelo ou vermelho, com um pulso a cada medição) ou desconectado."""
+    (verde, amarelo ou vermelho; as barras acesas acompanham o tempo de resposta) ou desconectado."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -54,7 +54,6 @@ class ConnIndicator(QFrame):
         self.text.setFixedWidth(max(fm.horizontalAdvance(t) for t in
                                     ("Reconectando…", "Desconectado", "sem resposta", "9999 ms")) + 4)
         self.session = None
-        self._last_probe = None
         self._color = None
         self.clock = QTimer(self)
         self.clock.setInterval(1000)
@@ -92,10 +91,6 @@ class ConnIndicator(QFrame):
                 self.bars.set_state(lvl, color)
                 txt = monitor.fmt_ms(ms) if ms is not None else "sem resposta"
                 self.text.setText(f"<span style='color:{color}; font-weight:600'>{html.escape(txt)}</span>")
-                stamp = (len(st.hist), st.last)
-                if stamp != self._last_probe:
-                    self._last_probe = stamp
-                    self.bars.pulse()
         else:
             color = theme.ERROR if state == "error" else theme.MUTED
             self.bars.set_state(0, color)

@@ -53,10 +53,6 @@ APP_DARK = {
 # preenchidos por apply()
 APP = False   # True = tema padrão do app (azul-escuro)
 ICON_STYLE = "auto"   # auto, system, bundled (Breeze embutido), lines (desenhados pelo app)
-ICON_STYLES = (("auto", "Automático (Breeze do sistema no KDE, Breeze embutido nas outras)"),
-               ("bundled", "Breeze embutido no app (igual em qualquer distro)"),
-               ("system", "Tema de ícones do sistema"),
-               ("lines", "Traço simples desenhado pelo app"))
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icons")
 DARK = False
 BG = HEADER = PANEL = PANEL_ALT = INPUT = TEXT = MUTED = TITLE = ACCENT = ""
@@ -214,7 +210,7 @@ def _apply_icons(kde):
 def apply(app, mode="system"):
     """Aplica o tema: paleta do Qt, fonte, ícones e o estilo das partes desenhadas pelo app."""
     global DARK, BG, HEADER, PANEL, PANEL_ALT, INPUT, TEXT, MUTED, TITLE, ACCENT, GREEN, WARN, ERROR, LINK
-    global BUTTON, BORDER, SEL_TEXT, SOURCE, ICONS, FONT, MONO, APP
+    global BUTTON, BORDER, SEL_TEXT, SOURCE, FONT, MONO, APP
     APP = mode not in ("system", "light", "dark")
     kde = read_kde() if mode == "app" or (mode == "system" and is_kde()) else None
     groups = kde["groups"] if kde and not APP else {}
@@ -561,12 +557,3 @@ QWidget#Card {{ background: {PANEL}; border: 1px solid #22313f; border-radius: 3
 QPlainTextEdit#Console {{ background: #0b0f14; color: #a7b6c2; border-color: #1c2733; }}
 QWidget#FloatBar {{ background: rgba(23, 26, 33, 235); border: 1px solid #2a3f5a; border-top: none; }}
 """
-
-
-def build_qss():
-    """Compatibilidade: aplica o tema do sistema se ainda não foi aplicado e devolve o estilo."""
-    from PySide6.QtWidgets import QApplication
-    from .style import extra_qss
-    if not BG and QApplication.instance():
-        apply(QApplication.instance(), "system")
-    return qss() + (app_qss() if APP else "") + arrows_qss() + extra_qss()

@@ -365,8 +365,9 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ### 2.6.4
 - **Tela de conexão animada:** enquanto conecta, a aba mostra este computador e o remoto com os dados correndo entre eles, as etapas (procurando, conectando, entrando, abrindo a área de trabalho) e o tempo; fica verde ao conectar.
-- **Indicador da conexão** no canto direito da barra da sessão: barras de sinal animadas e o ping colorido (verde, amarelo, vermelho), com detalhes ao passar o mouse.
+- **Indicador da conexão** no canto direito da barra da sessão: barras de sinal que acompanham o tempo de resposta e o ping colorido (verde, amarelo, vermelho), com detalhes ao passar o mouse.
 - **Atualização automática:** o app baixa e instala a versão nova do GitHub e reinicia com um clique.
+- **Mais leve:** com uma sessão aberta o app usa cerca de um terço da CPU de antes (o indicador só redesenha quando o sinal muda, o aviso de cópia lê menos o sistema e a barra de status junta várias atualizações numa só). Código sem uso removido.
 - **Tela cheia:** corrigido o caso em que, ao sair da tela cheia, a barra de opções e as abas sumiam e ficava só a área de trabalho remota. Depois de **Minimizar**, a janela volta em tela cheia.
 
 ### 2.6.3

@@ -236,11 +236,6 @@ def listdir(sftp, path):
     return out
 
 
-def rjoin(*parts):
-    p = "/".join(x.strip("/") for x in parts if x not in ("", "/"))
-    return "/" + p if parts and parts[0].startswith("/") else p
-
-
 def walk_remote(sftp, path):
     """Arquivos (caminho_remoto, relativo, tamanho) dentro de uma pasta remota."""
     stack = [(path, "")]
