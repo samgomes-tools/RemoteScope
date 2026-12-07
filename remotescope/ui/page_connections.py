@@ -1191,7 +1191,7 @@ class FloatBar(QWidget):
     def _sep():
         f = QWidget()
         f.setFixedSize(1, 22)
-        f.setStyleSheet("background:#2a3f5a;")
+        f.setStyleSheet(f"background:{theme.BORDER};")
         w = QWidget()
         l = QHBoxLayout(w)
         l.setContentsMargins(6, 0, 6, 0)

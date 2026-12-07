@@ -204,3 +204,50 @@ def _msg_dialog(parent, title, text, kind, details=None):
     row.addLayout(col, 1)
     d.body.addLayout(row)
     return d
+
+
+_MSG_ICON = {"info": "dialog-information", "warn": "dialog-warning", "error": "dialog-error",
+             "ok": "dialog-positive"}
+
+
+class InlineMessage(QFrame):
+    """Mensagem dentro da janela no estilo do KDE (KMessageWidget): ícone do tema, fundo levemente colorido
+    e borda na cor do tipo (info = destaque, warn = amarelo, error = vermelho, ok = verde)."""
+
+    def __init__(self, text="", kind="info", parent=None):
+        super().__init__(parent)
+        self.setObjectName("InlineMessage")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(10)
+        self.ic = QLabel()
+        lay.addWidget(self.ic, 0, Qt.AlignTop)
+        self.label = QLabel()
+        self.label.setWordWrap(True)
+        self.label.setTextFormat(Qt.AutoText)
+        self.label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.label.setOpenExternalLinks(True)
+        lay.addWidget(self.label, 1)
+        self.kind = None
+        self.set_kind(kind)
+        self.setText(text)
+
+    def set_kind(self, kind):
+        from . import icons, theme
+        if kind == self.kind:
+            return
+        self.kind = kind
+        color = {"info": theme.ACCENT, "warn": theme.WARN, "error": theme.ERROR, "ok": theme.GREEN}[kind]
+        self.setStyleSheet(f"QFrame#InlineMessage {{ background: {theme.alpha(color, 0.18)}; "
+                           f"border: 1px solid {color}; border-radius: 5px; }} "
+                           f"QFrame#InlineMessage QLabel {{ background: transparent; border: none; }}")
+        ico = QIcon.fromTheme(_MSG_ICON[kind])
+        if ico.isNull():
+            ico = icons.icon({"info": "info", "warn": "info", "error": "close", "ok": "ok"}[kind], color, 22)
+        self.ic.setPixmap(ico.pixmap(22, 22))
+
+    def setText(self, text):
+        self.label.setText(text)
+
+    def text(self):
+        return self.label.text()

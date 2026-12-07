@@ -109,7 +109,7 @@ QToolButton#FsSession:hover {{ background: {hover}; }}
 
 /* formulários das janelas de edição */
 QTabWidget#Form::pane {{ border: 1px solid {T.BORDER}; border-radius: 4px; background: {T.BG}; top: -1px; }}
-QWidget#Banner {{ border: 1px solid {T.WARN}; border-radius: 4px; background: {T.alpha(T.WARN, 0.12)}; }}
+QWidget#Banner {{ border: 1px solid {T.WARN}; border-radius: 5px; background: {T.alpha(T.WARN, 0.18)}; }}
 QWidget#Card {{ border: 1px solid {T.BORDER}; border-radius: 6px; background: {T.PANEL}; }}
 /* caixas de seleção como no Breeze: borda visível nos dois temas */
 QCheckBox {{ spacing: 8px; }}

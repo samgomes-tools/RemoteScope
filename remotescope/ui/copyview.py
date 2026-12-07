@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QSizePo
                                QTreeWidgetItem)
 
 from . import icons, theme
-from .kit import Dialog
+from .kit import Dialog, InlineMessage
 from .widgets import KeyVal
 from ..core import clipcopy
 
@@ -103,26 +103,12 @@ class CopyDialog(Dialog):
         self.sub.setWordWrap(True)
         self.body.addWidget(self.sub)
 
-        wc = theme.WARN
-        warn = QFrame()
-        warn.setStyleSheet(f"QFrame {{ background: {theme.alpha(wc, 0.12)}; border: 1px solid "
-                           f"{theme.alpha(wc, 0.4)}; border-radius: 6px; }} "
-                           f"QLabel {{ border: none; background: transparent; }}")
-        wl = QHBoxLayout(warn)
-        wl.setContentsMargins(12, 10, 12, 10)
-        wl.setSpacing(10)
-        ic = QLabel("⚠")
-        ic.setStyleSheet(f"color:{wc}; font-size: 16pt;")
-        wl.addWidget(ic, 0, Qt.AlignTop)
-        text = QLabel(
-            f"<b style='color:{wc}'>Não feche a janela de origem no Windows enquanto copia.</b><br>"
+        warn = InlineMessage(
+            "<b>Não feche a janela de origem no Windows enquanto copia.</b><br>"
             "Os arquivos são lidos do Windows aos poucos, enquanto são colados aqui. Se você fechar a janela "
             "ou o programa de onde copiou (Explorer, arquivo .zip, e-mail…), ou copiar outra coisa no Windows, "
-            "a cópia pode falhar no meio.<br><span style='color:%s'>Para arquivos grandes, prefira a pasta "
-            "compartilhada (botão Arquivos): quem copia é o próprio Windows.</span>" % theme.MUTED)
-        text.setWordWrap(True)
-        text.setTextFormat(Qt.RichText)
-        wl.addWidget(text, 1)
+            "a cópia pode falhar no meio.<br>Para arquivos grandes, prefira a pasta compartilhada (botão "
+            "Arquivos): quem copia é o próprio Windows.", "warn")
         self.body.addWidget(warn)
 
         self.kv = KeyVal()

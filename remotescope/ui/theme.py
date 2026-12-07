@@ -400,7 +400,7 @@ QLabel#Section {{ color: {MUTED}; font-weight: 600; }}
 QLabel#Title {{ font-size: 15pt; }}
 QWidget#Places {{ background: {BG}; }}
 QWidget#InfoPanel {{ background: {BG}; }}
-QWidget#Banner {{ border: 1px solid {WARN}; border-radius: 4px; background: {alpha(WARN, 0.14)}; }}
+QWidget#Banner {{ border: 1px solid {WARN}; border-radius: 5px; background: {alpha(WARN, 0.18)}; }}
 QWidget#Card {{ border: 1px solid {frame}; border-radius: 6px; background: {PANEL}; }}
 QPlainTextEdit#Console {{ font-family: {MONO}; font-size: 9pt; }}
 QWidget#FloatBar {{ background: {alpha(BG, 0.96)}; border: 1px solid {frame}; border-top: none;

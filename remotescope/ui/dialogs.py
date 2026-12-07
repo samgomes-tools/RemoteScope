@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
                                QVBoxLayout, QWidget)
 
 from . import icons, theme
-from .kit import Dialog, btn
+from .kit import Dialog, InlineMessage, btn
 
 from ..app import APP_NAME, AUTHOR, VERSION
 from ..core import secrets
@@ -150,22 +150,26 @@ def _page(w):
     sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     sa.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
     sa.setWidget(w)
-    # rótulos centralizados na altura dos campos de 32 px
     for f in w.findChildren(QFormLayout):
-        for i in range(f.rowCount()):
-            it = f.itemAt(i, QFormLayout.LabelRole)
-            lb = it.widget() if it else None
-            if isinstance(lb, QLabel) and lb.text():
-                lb.setMinimumHeight(32)
-                lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        _center_labels(f)
     return sa
+
+
+def _center_labels(f):
+    """Rótulos centralizados na altura dos campos de 32 px."""
+    for i in range(f.rowCount()):
+        it = f.itemAt(i, QFormLayout.LabelRole)
+        lb = it.widget() if it else None
+        if isinstance(lb, QLabel) and lb.text():
+            lb.setMinimumHeight(32)
+            lb.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
 
 def _section(f, text, first=False):
     """Título de grupo dentro do formulário: texto em destaque com uma linha fina embaixo."""
     lb = QLabel(text)
-    lb.setStyleSheet(f"color:{theme.ACCENT}; font-weight:600; padding-top:{4 if first else 14}px; "
-                     f"padding-bottom:5px; border:none; border-bottom:1px solid {theme.alpha(theme.MUTED, 0.25)};")
+    lb.setStyleSheet(f"color:{theme.TITLE}; font-weight:600; font-size:11pt; padding-top:{4 if first else 16}px; "
+                     f"padding-bottom:5px; border:none; border-bottom:1px solid {theme.BORDER};")
     f.addRow(lb)
     return lb
 
@@ -191,16 +195,14 @@ def _combo(items, current):
 
 
 def _hint(text, kind="info"):
-    """Dica num cartão discreto (info = azul, warn = amarelo, error = vermelho)."""
-    color = {"info": theme.ACCENT, "warn": theme.WARN, "error": theme.ERROR}[kind]
-    mark = {"info": "ⓘ", "warn": "⚠", "error": "⚠"}[kind]
-    lb = QLabel(f"<table cellspacing=0 cellpadding=0><tr><td style='color:{color}; padding-right:8px'>{mark}</td>"
-                f"<td style='color:{theme.TEXT if kind != 'info' else theme.MUTED}'>{text}</td></tr></table>")
-    lb.setTextFormat(Qt.RichText)
-    lb.setWordWrap(True)
-    lb.setStyleSheet(f"QLabel {{ background:{theme.alpha(color, 0.08)}; border:1px solid {theme.alpha(color, 0.28)}; "
-                     f"border-radius:6px; padding:8px 10px; }}")
-    return lb
+    """Dica no estilo de mensagem do KDE (info, warn, error)."""
+    return InlineMessage(text, kind)
+
+
+def _theme_icon(name, fallback):
+    from PySide6.QtGui import QIcon
+    ic = QIcon.fromTheme(name)
+    return ic if not ic.isNull() else icons.icon(fallback, None, 48)
 
 
 class ConnectionDialog(Dialog):
@@ -240,10 +242,8 @@ class ConnectionDialog(Dialog):
         head = QHBoxLayout()
         head.setSpacing(14)
         self.h_icon = QLabel()
-        self.h_icon.setFixedSize(52, 52)
+        self.h_icon.setFixedSize(48, 48)
         self.h_icon.setAlignment(Qt.AlignCenter)
-        self.h_icon.setStyleSheet(f"background:{theme.alpha(theme.ACCENT, 0.12)}; border:1px solid "
-                                  f"{theme.alpha(theme.ACCENT, 0.3)}; border-radius:12px;")
         head.addWidget(self.h_icon)
         col = QVBoxLayout()
         col.setSpacing(2)
@@ -658,7 +658,7 @@ class ConnectionDialog(Dialog):
 
     def _update_head(self, *_):
         p = self.proto.currentData()
-        self.h_icon.setPixmap(proto_pixmap(p, 30))
+        self.h_icon.setPixmap(proto_pixmap(p, 44))
         host = self.host.text().strip()
         port = self.port.value()
         addr = (f"{host}:{port}" if port else host) if host else "sem servidor"
@@ -816,11 +816,9 @@ class PasswordDialog(Dialog):
         head = QHBoxLayout()
         head.setSpacing(14)
         ic = QLabel()
-        ic.setPixmap(proto_pixmap(conn.protocol, 30))
-        ic.setFixedSize(52, 52)
+        ic.setPixmap(proto_pixmap(conn.protocol, 44))
+        ic.setFixedSize(48, 48)
         ic.setAlignment(Qt.AlignCenter)
-        ic.setStyleSheet(f"background:{theme.alpha(theme.ACCENT, 0.12)}; border:1px solid "
-                         f"{theme.alpha(theme.ACCENT, 0.3)}; border-radius:12px;")
         head.addWidget(ic, 0, Qt.AlignTop)
         col = QVBoxLayout()
         col.setSpacing(2)
@@ -835,13 +833,7 @@ class PasswordDialog(Dialog):
         self.body.addLayout(head)
 
         if reason:
-            bad = "incorret" in reason.lower()
-            color = theme.ERROR if bad else theme.WARN
-            box = QLabel(("✕  " if bad else "⚠  ") + reason)
-            box.setWordWrap(True)
-            box.setStyleSheet(f"color:{color}; background:{theme.alpha(color, 0.12)}; border:1px solid "
-                              f"{theme.alpha(color, 0.4)}; border-radius:6px; padding:8px 10px;")
-            self.body.addWidget(box)
+            self.body.addWidget(InlineMessage(reason, "error" if "incorret" in reason.lower() else "warn"))
 
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -872,6 +864,7 @@ class PasswordDialog(Dialog):
         self._eye.setToolTip("Mostrar a senha")
         self._eye.triggered.connect(self._toggle_pw)
         form.addRow("Senha", self.pw)
+        _center_labels(form)
         self.body.addLayout(form)
 
         self.remember = QCheckBox("Lembrar a senha no chaveiro do sistema")
@@ -921,10 +914,8 @@ class CertDialog(Dialog):
         super().__init__(parent, "Certificado do servidor", f"RDP · {conn.title()} ({conn.address()})", width=560)
         row = QHBoxLayout()
         row.setSpacing(16)
-        ic = QLabel("⚠")
-        ic.setFixedSize(44, 44)
-        ic.setAlignment(Qt.AlignCenter)
-        ic.setStyleSheet(f"background:#3a2f1c; color:{theme.WARN}; border-radius:22px; font-size:18pt; font-weight:800;")
+        ic = QLabel()
+        ic.setPixmap(_theme_icon("dialog-warning", "info").pixmap(48, 48))
         row.addWidget(ic, 0, Qt.AlignTop)
         col = QVBoxLayout()
         col.setSpacing(8)
@@ -945,10 +936,8 @@ class CertDialog(Dialog):
             i.setObjectName("Muted")
             i.setWordWrap(True)
             col.addWidget(i)
-        w = QLabel("Confira a impressão digital com o administrador do servidor antes de confiar. "
-                   "Se ela mudar sem motivo, alguém pode estar se passando pelo servidor.")
-        w.setWordWrap(True)
-        w.setStyleSheet(f"color:{theme.ERROR};")
+        w = InlineMessage("Confira a impressão digital com o administrador do servidor antes de confiar. "
+                          "Se ela mudar sem motivo, alguém pode estar se passando pelo servidor.", "warn")
         col.addWidget(w)
         row.addLayout(col, 1)
         self.body.addLayout(row)
@@ -963,10 +952,8 @@ class HostKeyDialog(Dialog):
         super().__init__(parent, "Servidor SSH desconhecido", f"{title} · {err.host}:{err.port}", width=540)
         row = QHBoxLayout()
         row.setSpacing(16)
-        ic = QLabel("⚿")
-        ic.setFixedSize(44, 44)
-        ic.setAlignment(Qt.AlignCenter)
-        ic.setStyleSheet(f"background:#1d3a52; color:{theme.ACCENT}; border-radius:22px; font-size:18pt;")
+        ic = QLabel()
+        ic.setPixmap(_theme_icon("dialog-password", "keys").pixmap(48, 48))
         row.addWidget(ic, 0, Qt.AlignTop)
         col = QVBoxLayout()
         col.setSpacing(8)
