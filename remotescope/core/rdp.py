@@ -14,6 +14,36 @@ KEYBOARDS = {
 FROM_SYSTEM = {"br": "abnt2", "us": "us", "us-intl": "us-intl", "pt": "pt"}
 
 
+def share_path(folder):
+    """Caminho da pasta compartilhada como o FreeRDP precisa: absoluto, com ~ expandido, sem links e existindo.
+    O FreeRDP lê o espaço livre (statvfs) desse caminho sem conferir erro: com "~/...", caminho relativo ou pasta
+    que não existe, o Windows recebe 0 bytes livres (e sem total). Por isso a pasta é criada se faltar."""
+    import os
+    folder = (folder or "").strip()
+    if not folder:
+        return ""
+    path = os.path.realpath(os.path.expanduser(folder))
+    try:
+        os.makedirs(path, exist_ok=True)
+    except OSError:
+        pass
+    return path
+
+
+def share_space(folder):
+    """(livre, total) em bytes do disco onde está a pasta compartilhada, ou None. É o mesmo número que o
+    FreeRDP informa ao Windows (f_bavail e f_blocks)."""
+    import os
+    path = share_path(folder)
+    if not path:
+        return None
+    try:
+        st = os.statvfs(path)
+    except OSError:
+        return None
+    return st.f_bavail * st.f_frsize, st.f_blocks * st.f_frsize
+
+
 def keyboard_for(conn, system_layout=""):
     kb = conn.rdp_keyboard
     if kb == "auto":
@@ -124,8 +154,9 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
     if conn.rdp_microphone and not no_audio:
         a.append("/microphone")
     a.append("+clipboard" if conn.rdp_clipboard else "-clipboard")
-    if conn.rdp_share_folder:
-        a.append(f"/drive:Compartilhada,{conn.rdp_share_folder}")
+    share = share_path(conn.rdp_share_folder)
+    if share:
+        a.append(f"/drive:Compartilhada,{share}")
     if conn.rdp_printers and has("printer"):
         # impressoras deste computador aparecem no Windows remoto (pelo CUPS)
         drv = conn.rdp_printer_driver.strip()

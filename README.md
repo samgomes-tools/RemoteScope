@@ -374,6 +374,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Indicador da conexão** muda de cor pelo tempo de resposta: verde até 100 ms, amarelo até 200 ms, vermelho acima.
 - **Sobre:** agradecimento especial a Gustavo Freitas e Alexdenis Honorio.
 - **Travada depois de copiar na sessão remota:** o app não lê mais a área de transferência na hora em que ela muda (a sessão VNC recebe o texto só quando você entra nela), e o aviso de cópia do Windows só procura leitores quando há arquivos copiados e relê a pasta do FreeRDP a cada 5 s em vez de 0,7 s.
+- **Espaço livre na pasta compartilhada:** a pasta é passada ao FreeRDP com o caminho completo (sem `~`, sem link) e criada se não existir, para o Windows receber o espaço livre de verdade em vez de 0 bytes. O botão **Arquivos** e o aviso ao abrir a pasta mostram quanto há livre no disco dela.
 
 ### 2.6.4
 - **Tela de conexão animada:** enquanto conecta, a aba mostra este computador e o remoto com os dados correndo entre eles, as etapas (procurando, conectando, entrando, abrindo a área de trabalho) e o tempo; fica verde ao conectar.

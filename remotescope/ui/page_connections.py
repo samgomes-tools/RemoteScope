@@ -40,6 +40,17 @@ def when(ts):
     return time.strftime("%d/%m/%Y", time.localtime(ts))
 
 
+def share_space_text(folder):
+    """" — 120 GB livres de 500 GB" para a pasta compartilhada (o mesmo que o Windows remoto recebe)."""
+    from ..core import rdp
+    from .sftp import human
+    sp = rdp.share_space(folder)
+    if not sp:
+        return ""
+    free, total = sp
+    return f" — {human(free)} livres de {human(total)}"
+
+
 def security_summary(c):
     if c.protocol == "RDP":
         sec = {"auto": "automática", "nla": "NLA", "ext": "NLA estendida", "tls": "TLS", "rdp": "RDP antiga"}.get(
@@ -1994,8 +2005,10 @@ class ConnectionsPage(QWidget):
             if self.store.is_saved(c):
                 self.store.update(c)
             s.reconnect()
-        QDesktopServices.openUrl(QUrl.fromLocalFile(c.rdp_share_folder))
-        self.window().flash(f"Pasta compartilhada: {c.rdp_share_folder} (no remoto: \"Compartilhada\")")
+        from ..core import rdp
+        folder = rdp.share_path(c.rdp_share_folder)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+        self.window().flash(f"Pasta compartilhada: {folder} (no remoto: \"Compartilhada\")" + share_space_text(folder))
 
     def wake_selected(self, c=None):
         from ..core import wol
@@ -2227,8 +2240,12 @@ class ConnectionsPage(QWidget):
         self.t_disc.setEnabled(bool(s and s.is_active()))
         self.t_res.setEnabled(bool(s and s.proto == "RDP" and s.state in ("connected", "error", "closed")))
         self.t_files.setEnabled(bool(s and s.proto in ("RDP", "SSH")))
-        self.t_files.setToolTip("Transferir arquivos (SFTP)" if s and s.proto == "SSH" else
-                                "Abrir a pasta compartilhada com a sessão RDP")
+        if s and s.proto == "RDP" and s.conn.rdp_share_folder:
+            tip = "Abrir a pasta compartilhada com a sessão RDP" + share_space_text(s.conn.rdp_share_folder)
+        else:
+            tip = ("Transferir arquivos (SFTP)" if s and s.proto == "SSH" else
+                   "Abrir a pasta compartilhada com a sessão RDP")
+        self.t_files.setToolTip(tip)
         multi = len([x for x in self.sessions if x.proto != "SFTP"]) >= 2
         self.t_mosaic.setEnabled(multi or self.mosaic is not None)
         self.t_mosaic.setVisible(multi or self.mosaic is not None)

@@ -63,14 +63,17 @@ def test_remmina_import(tmp_path):
     assert not added2 and len(skipped2) == 1
 
 
-def test_rdp_password_never_on_command_line():
-    c = Connection(protocol="RDP", host="srv", username="u", domain="D", rdp_share_folder="/home/x")
+def test_rdp_password_never_on_command_line(tmp_path):
+    share = tmp_path / "compart"
+    c = Connection(protocol="RDP", host="srv", username="u", domain="D", rdp_share_folder=str(share) + "/")
     fr3 = {"path": "/usr/bin/xfreerdp3", "major": 3}
     argv, stdin = rdp.build(c, fr3, "s3cr3t", size=(1000, 700), parent=123)
     assert argv == ["/usr/bin/xfreerdp3", "/args-from:stdin"]
     lines = stdin.splitlines()
     assert "/p:s3cr3t" in lines and "/parent-window:123" in lines and "+dynamic-resolution" in lines
-    assert "/drive:Compartilhada,/home/x" in lines
+    assert f"/drive:Compartilhada,{share}" in lines and share.is_dir()  # criada: o Windows precisa do espaço livre
+    free, total = rdp.share_space(str(share))
+    assert 0 < free <= total
     argv, stdin = rdp.build(c, {"path": "xfreerdp", "major": 2}, "s3cr3t")
     assert "s3cr3t" not in " ".join(argv) and stdin == "s3cr3t\n"
     c.resolution = "1920x1080"
