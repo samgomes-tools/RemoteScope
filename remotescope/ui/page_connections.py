@@ -1615,7 +1615,7 @@ class ConnectionsPage(QWidget):
         self.q_go = btn("Conectar", None, self.quick_connect)
         self.q_go.setObjectName("QuickGo")
         self.q_go.setIcon(icons.icon("play"))
-        self.q_proto.setFixedWidth(92)
+        self.q_proto.setFixedWidth(100)
         for wdg in (self.q_proto, self.q_addr, self.q_go):
             wdg.setFixedHeight(30)  # mesma altura: combo, campo e botão alinhados
         l.addWidget(self.q_go)

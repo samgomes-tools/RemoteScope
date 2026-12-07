@@ -467,15 +467,12 @@ def arrows_qss():
     down_off = _arrow_png(mix(BG, MUTED, 0.5))
     hover = alpha(ACCENT, 0.16)
     return f"""
-QComboBox {{ padding-right: 28px; combobox-popup: 0; }}
-QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 28px;
+QComboBox {{ padding-right: 20px; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 22px;
     border: none; background: transparent; }}
 QComboBox::down-arrow {{ image: url({down}); width: 11px; height: 11px; }}
 QComboBox::down-arrow:hover, QComboBox::down-arrow:on {{ image: url({down_h}); }}
 QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
-QComboBox QAbstractItemView {{ padding: 4px; }}
-QComboBox QAbstractItemView::item {{ min-height: 26px; padding: 0 8px; border-radius: 4px; }}
-QComboBox QAbstractItemView::item:selected {{ background: {alpha(ACCENT, 0.32)}; color: {TITLE}; }}
 QSpinBox {{ padding-right: 22px; }}
 QSpinBox::up-button, QSpinBox::down-button {{ subcontrol-origin: border; width: 22px; border: none;
     background: transparent; }}
