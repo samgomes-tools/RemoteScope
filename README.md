@@ -368,6 +368,8 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.7.0
+- **Visual modernizado, no jeito do Plasma 6** (continua seguindo o tema do KDE, claro ou escuro): cantos arredondados, destaques suaves na seleção, lista mais arejada e sem listras, painel da direita com os detalhes num cartão e botões quadrados de ícone e texto (Excluir separado, no rodapé), abas das sessões arredondadas.
+- **Barra da sessão reorganizada:** ferramentas em grupos (tela · teclado e mouse · captura e arquivos) e **Desconectar** em vermelho, sozinho na ponta direita, depois do indicador da conexão.
 - **Gerenciador de arquivos por SSH no estilo do WinSCP:** dois lados com navegação própria, teclas F2–F9, editar arquivo do servidor com envio automático ao salvar, permissões (chmod), mover, ocultos e aviso de arquivo existente. Conexões SSH podem abrir direto nos arquivos, e `sftp://` funciona na conexão rápida.
 - **Terminal SSH com o visual do KDE:** cores do esquema Breeze do Konsole, cursor azul do Plasma, margem interna e fundo da aba na mesma cor do terminal.
 - **Barra da sessão enxuta:** mostra só os botões que servem para o tipo de sessão (no SSH, por exemplo, somem Escalar, Resolução e Ctrl+Alt+Del).

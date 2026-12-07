@@ -3,7 +3,7 @@ import time
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPalette, QPainter
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu,
                                QStackedWidget, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -143,40 +143,58 @@ class SidePanel(QWidget):
         self.b_connect.setMinimumHeight(36)
         lay.addWidget(self.b_connect)
         self.grid = QGridLayout()
-        self.grid.setHorizontalSpacing(4)
-        self.grid.setVerticalSpacing(2)
-        self.grid.setColumnStretch(0, 1)
-        self.grid.setColumnStretch(1, 1)
+        self.grid.setHorizontalSpacing(6)
+        self.grid.setVerticalSpacing(6)
+        for col in range(3):
+            self.grid.setColumnStretch(col, 1)
         grid = self.grid
 
         def act(text, ico, slot, tip=None, danger=False):
-            b = tool(text, slot, tip, ico=ico)
-            b.setObjectName("SideActDanger" if danger else "SideAct")
-            b.setIconSize(QSize(16, 16))
-            b.setFixedHeight(30)
             from PySide6.QtWidgets import QSizePolicy
-            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b = tool(text, slot, tip, ico=ico)
+            if danger:
+                b.setObjectName("SideActDanger")
+                b.setIconSize(QSize(16, 16))
+                b.setFixedHeight(30)
+                b.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            else:  # botão quadrado: ícone em cima, texto embaixo
+                b.setObjectName("SideAct")
+                b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+                b.setIconSize(QSize(18, 18))
+                b.setFixedHeight(52)
+                b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             return b
-        self.b_edit = act("Editar…", "edit", page.edit_selected)
+        self.b_edit = act("Editar", "edit", page.edit_selected)
         self.b_dup = act("Duplicar", "copy", page.duplicate_selected)
         self.b_fav = act("Favoritar", "star", page.toggle_fav)
         self.b_wake = act("Ligar", "power", page.wake_selected, "Ligar o computador pela rede (Wake-on-LAN)")
         self.b_files = act("Arquivos", "folder", page.files_selected, "Transferir arquivos (SFTP)")
-        self.b_save = act("Salvar na lista…", "plus", page.save_recent)
+        self.b_save = act("Salvar", "plus", page.save_recent, "Salvar na lista")
         self.b_del = act("Excluir", "delete", page.delete_selected, None, True)
         self.actions = (self.b_edit, self.b_dup, self.b_fav, self.b_wake, self.b_files, self.b_save, self.b_del)
         lay.addLayout(grid)
         lay.addSpacing(6)
+        # detalhes e notas dentro de um cartão
+        self.card = QFrame()
+        self.card.setObjectName("SideCard")
+        cl = QVBoxLayout(self.card)
+        cl.setContentsMargins(14, 12, 14, 12)
+        cl.setSpacing(6)
         sec = QLabel("Detalhes")
         sec.setObjectName("Section")
-        lay.addWidget(sec)
+        cl.addWidget(sec)
         self.kv = KeyVal()
-        lay.addWidget(self.kv)
+        cl.addWidget(self.kv)
         self.notes = QLabel()
         self.notes.setWordWrap(True)
         self.notes.setObjectName("Muted")
-        lay.addWidget(self.notes)
+        cl.addWidget(self.notes)
+        lay.addWidget(self.card)
         lay.addStretch(1)
+        del_row = QHBoxLayout()
+        del_row.addStretch(1)
+        del_row.addWidget(self.b_del)
+        lay.addLayout(del_row)
         self.empty = QLabel("Selecione uma conexão para ver os detalhes.")
         self.empty.setObjectName("Muted")
         self.empty.setWordWrap(True)
@@ -206,7 +224,8 @@ class SidePanel(QWidget):
         return pm
 
     def show_conn(self, c, saved=True, has_pw=False):
-        widgets = (self.thumb, self.title, self.sub, self.b_connect, self.b_del, self.kv, self.notes, self.status)
+        widgets = (self.thumb, self.title, self.sub, self.b_connect, self.b_del, self.card, self.kv, self.notes,
+                   self.status)
         for w in widgets:
             w.setVisible(c is not None)
         for w in (self.b_edit, self.b_dup, self.b_fav):
@@ -259,13 +278,12 @@ class SidePanel(QWidget):
 
 
     def _relayout(self):
-        """Botões visíveis em pares de mesma largura; se sobrar um, ele ocupa a linha inteira."""
+        """Botões visíveis em linhas de três, do mesmo tamanho (Excluir fica à parte, no rodapé)."""
         while self.grid.count():
             self.grid.takeAt(0)
-        vis = [b for b in self.actions if not b.isHidden()]
+        vis = [b for b in self.actions if not b.isHidden() and b is not self.b_del]
         for i, b in enumerate(vis):
-            last_alone = i == len(vis) - 1 and len(vis) % 2 == 1
-            self.grid.addWidget(b, i // 2, 0 if last_alone else i % 2, 1, 2 if last_alone else 1)
+            self.grid.addWidget(b, i // 3, i % 3)
 
     def show_status(self, c):
         if c is None:
@@ -474,10 +492,10 @@ class HomeTab(QWidget):
         self.tree.setObjectName("ConnList")
         self.tree.setHeaderLabels(COLS)
         self.tree.setRootIsDecorated(False)
-        self.tree.setAlternatingRowColors(True)
+        self.tree.setAlternatingRowColors(False)
         self.tree.setUniformRowHeights(True)
         self.tree.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.tree.setIconSize(QSize(20, 20))
+        self.tree.setIconSize(QSize(22, 22))
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(0, Qt.AscendingOrder)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -1565,8 +1583,15 @@ class ConnectionsPage(QWidget):
         self.t_mosaic = tool("Mosaico", self.toggle_mosaic, "Ver todas as sessões abertas lado a lado", True, ico="grid")
         self.session_tools = (self.t_full, self.t_scale, self.t_res, self.t_view, self.t_grab, self.t_shot,
                               self.t_cad, self.t_files, self.t_disc)
-        for b in self.session_tools:
-            l.addWidget(b)
+        self.t_disc.setObjectName("TDisc")  # vermelho, isolado na ponta direita
+        # ferramentas da sessão em grupos: tela | entrada | arquivos
+        self.sep_view, self.sep_input, self.sep_disc = vsep(), vsep(), vsep()
+        for x in (self.t_full, self.t_scale, self.t_res, 6, self.sep_view, 6, self.t_view, self.t_grab, self.t_cad,
+                  6, self.sep_input, 6, self.t_shot, self.t_files):
+            if isinstance(x, int):
+                l.addSpacing(x)
+            else:
+                l.addWidget(x)
         self.sep_mosaic = vsep()
         l.addSpacing(6)
         l.addWidget(self.sep_mosaic)
@@ -1597,6 +1622,10 @@ class ConnectionsPage(QWidget):
         self.conn_ind = ConnIndicator()
         l.addSpacing(6)
         l.addWidget(self.conn_ind)
+        l.addSpacing(6)
+        l.addWidget(self.sep_disc)
+        l.addSpacing(6)
+        l.addWidget(self.t_disc)
         return w
 
     def _quickbar(self):
@@ -2229,6 +2258,13 @@ class ConnectionsPage(QWidget):
             self.t_res.setVisible(s.proto == "RDP")
             self.t_files.setVisible(s.proto in ("RDP", "SSH"))
         self.sep_sess.setVisible(False)
+        # separadores entre grupos só aparecem quando há botões dos dois lados
+        groups = ((self.t_full, self.t_scale, self.t_res), (self.t_view, self.t_grab, self.t_cad),
+                  (self.t_shot, self.t_files))
+        shown = [any(not b.isHidden() for b in g) for g in groups]
+        self.sep_view.setVisible(shown[0] and any(shown[1:]))
+        self.sep_input.setVisible(shown[1] and shown[2])
+        self.sep_disc.setVisible(not home)
         c = self.selected()
         self.t_edit.setEnabled(home and bool(c) and self.store.is_saved(c))
         self.t_dup.setEnabled(home and bool(c) and self.store.is_saved(c))

@@ -131,3 +131,80 @@ QWidget#SettingsBar {{ background: {T.BG}; border-top: 1px solid {T.BORDER}; }}
 QFrame#FormSep {{ background: {T.BORDER}; border: none; }}
 QLabel#Section {{ color: {T.TITLE}; font-weight: 600; font-size: 11pt; }}
 """
+
+
+def modern_qss():
+    """Visual atual (no jeito do Plasma 6): cantos arredondados, destaques suaves, linhas mais altas e cartões.
+    Vai por último, por cima do tema."""
+    hover = T.alpha(T.ACCENT, 0.12)
+    sel = T.alpha(T.ACCENT, 0.24)
+    card = T.mix(T.BG, T.PANEL, 0.6) if T.DARK else T.PANEL
+    side = T.mix(T.BG, "#000000", 0.10) if T.DARK else T.mix(T.BG, "#000000", 0.03)
+    soft = T.alpha(T.TITLE, 0.07)
+    return f"""
+* {{ outline: none; }}
+QPushButton {{ border-radius: 6px; min-height: 26px; padding: 5px 16px; }}
+QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTextEdit {{ border-radius: 6px; padding: 5px 8px; }}
+QToolButton {{ border-radius: 6px; }}
+QToolTip {{ border-radius: 6px; padding: 6px 9px; }}
+QMenu {{ border-radius: 8px; padding: 6px; }}
+QMenu::item {{ border-radius: 5px; padding: 6px 26px 6px 10px; }}
+
+/* barra de cima: mesma cor do cabeçalho do KDE, sem linha dura */
+QWidget#Toolbar {{ background: {T.HEADER}; border-bottom: 1px solid {soft}; }}
+QWidget#Toolbar QToolButton {{ padding: 5px 10px; border: none; border-radius: 6px; }}
+QWidget#Toolbar QToolButton:hover {{ background: {hover}; border: none; }}
+QWidget#Toolbar QToolButton:checked {{ background: {sel}; border: none; }}
+QToolButton#QuickGo, QPushButton#QuickGo {{ border-radius: 6px; padding: 3px 14px; }}
+
+/* lateral: itens arredondados com destaque suave, como nas Configurações do Sistema do Plasma 6 */
+QWidget#GroupPane {{ background: {side}; border-right: 1px solid {soft}; }}
+QListWidget#Groups::item, QListWidget#Tools::item {{ min-height: 34px; margin: 1px 6px; }}
+QListWidget#Groups::item:hover, QListWidget#Tools::item:hover {{ background: {hover}; border-radius: 6px; }}
+QListWidget#Groups::item:selected, QListWidget#Tools::item:selected {{ background: {sel}; border: none;
+    border-radius: 6px; color: {T.TITLE}; }}
+
+/* lista: linhas mais altas, sem listras, seleção arredondada */
+QWidget#ListHead {{ background: {T.BG}; border-bottom: none; }}
+QLabel#ListTitle {{ font-size: 15pt; font-weight: 600; }}
+QTreeWidget#ConnList {{ background: {T.BG}; border: none; }}
+QTreeWidget#ConnList::item {{ min-height: 40px; border: none; }}
+QTreeWidget#ConnList::item:hover {{ background: {hover}; }}
+QTreeWidget#ConnList::item:selected {{ background: {sel}; color: {T.TITLE}; }}
+QTreeWidget#ConnList QHeaderView::section {{ background: {T.BG}; color: {T.MUTED}; border: none;
+    border-bottom: 1px solid {soft}; min-height: 30px; padding-left: 10px; font-size: 9pt; }}
+QListWidget#ConnGrid {{ background: {T.BG}; }}
+
+/* painel da direita: cartões */
+QWidget#Side {{ background: {side}; border-left: 1px solid {soft}; }}
+QLabel#Thumb {{ border-radius: 10px; border: 1px solid {soft}; }}
+QLabel#InfoTitle {{ font-size: 16pt; font-weight: 600; }}
+QPushButton#Connect {{ border-radius: 8px; min-height: 38px; font-size: 11pt; }}
+QFrame#SideCard {{ background: {card}; border: 1px solid {soft}; border-radius: 10px; }}
+QFrame#SideCard QLabel {{ background: transparent; }}
+QToolButton#SideAct {{ border-radius: 8px; background: {card}; border: 1px solid {soft}; padding: 4px; }}
+QToolButton#SideAct:hover {{ background: {hover}; }}
+QToolButton#SideActDanger {{ border-radius: 6px; padding: 4px 10px; }}
+QWidget#Toolbar QToolButton#TDisc:enabled {{ color: {T.ERROR}; }}
+QWidget#Toolbar QToolButton#TDisc:hover {{ background: {T.alpha(T.ERROR, 0.16)}; }}
+
+/* abas das sessões: arredondadas, a selecionada com a linha de destaque embaixo */
+QTabBar#SessionTabs {{ background: {T.HEADER}; }}
+QTabBar#SessionTabs::tab {{ min-height: 30px; margin: 5px 2px 4px 0; padding: 0 12px; border: none;
+    border-radius: 6px; color: {T.MUTED}; background: transparent; }}
+QTabBar#SessionTabs::tab:selected {{ background: {sel}; color: {T.TITLE}; border: none; }}
+QTabBar#SessionTabs::tab:hover:!selected {{ background: {hover}; }}
+QTabWidget#Sessions::pane {{ border-top: 1px solid {soft}; }}
+
+/* configurações */
+QListWidget#SettingsCats {{ background: {side}; border-right: 1px solid {soft}; padding: 8px; }}
+QListWidget#SettingsCats::item {{ border-radius: 6px; min-height: 34px; }}
+QListWidget#SettingsCats::item:selected {{ background: {sel}; border: none; }}
+QWidget#SettingsPage {{ background: {T.BG}; }}
+QWidget#Card {{ border-radius: 10px; border: 1px solid {soft}; }}
+QTabWidget#Form::pane {{ border-radius: 8px; border: 1px solid {soft}; }}
+
+QStatusBar {{ background: {T.HEADER}; border-top: 1px solid {soft}; }}
+QScrollBar:vertical {{ width: 8px; }}
+QScrollBar::handle {{ border-radius: 4px; }}
+"""

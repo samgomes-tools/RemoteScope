@@ -408,11 +408,11 @@ QCheckBox, QRadioButton {{ spacing: 8px; }}
 def apply_all(app, mode="system", icon_style=None):
     """Tema (padrão do app ou do sistema) + ajustes do RemoteScope."""
     global ICON_STYLE
-    from .style import extra_qss
+    from .style import extra_qss, modern_qss
     if icon_style:
         ICON_STYLE = icon_style
     apply(app, mode)
-    app.setStyleSheet(qss() + (app_qss() if APP else "") + arrows_qss() + extra_qss())
+    app.setStyleSheet(qss() + (app_qss() if APP else "") + arrows_qss() + extra_qss() + modern_qss())
 
 
 def _check_png():
