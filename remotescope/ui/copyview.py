@@ -1,5 +1,5 @@
-"""Aviso de cópia do Windows na barra da sessão: ícone + barra de progresso + porcentagem, sempre do mesmo
-tamanho. A dica mostra a situação; o clique abre a janela com os detalhes e o aviso de não fechar a origem."""
+"""Aviso de cópia do Windows na barra da sessão: ícone + situação (Copiando, Concluída, Interrompida), sempre do
+mesmo tamanho. A dica explica; o clique abre a janela com os detalhes e o aviso de não fechar a origem."""
 import copy
 import html
 import os
@@ -9,8 +9,8 @@ import threading
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QProgressBar, QSizePolicy, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QTreeWidget,
+                               QTreeWidgetItem)
 
 from . import icons, theme
 from .kit import Dialog
@@ -25,16 +25,6 @@ def fmt_size(b):
             return (f"{b:.0f} {u}" if u in ("B", "KB") else f"{b:.1f} {u}").replace(".", ",")
         b /= 1024
     return ""
-
-
-def fmt_eta(sec):
-    if sec is None:
-        return "—"
-    if sec < 60:
-        return "menos de 1 min"
-    if sec < 3600:
-        return f"cerca de {round(sec / 60)} min"
-    return f"cerca de {sec / 3600:.1f} h".replace(".", ",")
 
 
 def open_folder(path):
@@ -82,53 +72,55 @@ class CopyMonitor(QObject):
         threading.Thread(target=run, name="copy-watch", daemon=True).start()
 
 
-STATE_TIP = {"copy": "Copiando do Windows · {p}%", "done": "Cópia concluída",
-             "error": "Cópia interrompida em {p}%"}
+STATE_TEXT = {"copy": "Copiando", "done": "Concluída", "error": "Interrompida"}
+STATE_TIP = {"copy": "Copiando arquivos do Windows. Não feche a janela de origem no Windows até terminar.",
+             "done": "Cópia do Windows concluída.",
+             "error": "Cópia do Windows interrompida."}
+STATE_ICON = {"copy": "copy", "done": "ok", "error": "close"}
+
+
+def state_color(state):
+    return {"copy": theme.ACCENT, "done": theme.GREEN, "error": theme.ERROR}[state]
 
 
 class CopyPill(QFrame):
-    """Ícone + barra + porcentagem, do mesmo tamanho em todos os estados."""
+    """Ícone + situação (Copiando, Concluída, Interrompida), sempre do mesmo tamanho."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("CopyPill")
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(196, 32)
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 4, 10, 4)
-        lay.setSpacing(8)
+        lay.setContentsMargins(10, 4, 12, 4)
+        lay.setSpacing(7)
         self.ic = QLabel()
         lay.addWidget(self.ic)
-        self.bar = QProgressBar()
-        self.bar.setRange(0, 100)
-        self.bar.setTextVisible(False)
-        self.bar.setFixedSize(100, 10)
-        lay.addWidget(self.bar, 0, Qt.AlignVCenter)
-        self.pct = QLabel()
-        self.pct.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.pct.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        lay.addWidget(self.pct)
+        self.text = QLabel()
+        lay.addWidget(self.text, 1)
+        # largura fixa: a da palavra mais comprida, para o botão não mudar de tamanho entre os estados
+        f = self.text.font()
+        f.setBold(True)
+        from PySide6.QtGui import QFontMetrics
+        w = max(QFontMetrics(f).horizontalAdvance(t) for t in STATE_TEXT.values())
+        self.setFixedSize(10 + 16 + 7 + w + 8 + 12, 32)
         self.on_click = None
         self.state = None
         self.hide()
 
     def set_transfer(self, t):
-        state, p = t.state, t.percent()
-        if state != self.state:
-            self.state = state
-            color = {"copy": theme.ACCENT, "done": theme.GREEN, "error": theme.ERROR}[state]
-            self.setStyleSheet(f"""
-                QFrame#CopyPill {{ border: 1px solid {theme.alpha(color, 0.35)}; border-radius: 6px;
-                                   background: {theme.alpha(color, 0.08)}; }}
-                QFrame#CopyPill:hover {{ background: {theme.alpha(color, 0.16)}; }}
-                QFrame#CopyPill QLabel {{ background: transparent; border: none; color: {color}; font-weight: 600; }}
-                QFrame#CopyPill QProgressBar {{ max-height: 10px; min-height: 10px; border-radius: 5px; border: none;
-                                                background: {theme.alpha(color, 0.18)}; }}
-                QFrame#CopyPill QProgressBar::chunk {{ background: {color}; border-radius: 5px; }}""")
-            self.ic.setPixmap(icons.icon("copy", color, 16).pixmap(16, 16))
-        self.bar.setValue(p)
-        self.pct.setText(f"{p}%")
-        self.setToolTip(STATE_TIP[state].format(p=p) + "\nClique para ver os detalhes")
+        state = t.state
+        if state == self.state:
+            return
+        self.state = state
+        color = state_color(state)
+        self.setStyleSheet(f"""
+            QFrame#CopyPill {{ border: 1px solid {theme.alpha(color, 0.35)}; border-radius: 6px;
+                               background: {theme.alpha(color, 0.08)}; }}
+            QFrame#CopyPill:hover {{ background: {theme.alpha(color, 0.16)}; }}
+            QFrame#CopyPill QLabel {{ background: transparent; border: none; color: {color}; font-weight: 600; }}""")
+        self.ic.setPixmap(icons.icon(STATE_ICON[state], color, 16).pixmap(16, 16))
+        self.text.setText(STATE_TEXT[state])
+        self.setToolTip(STATE_TIP[state] + "\nClique para ver os detalhes")
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton and self.on_click:
@@ -145,20 +137,8 @@ class CopyDialog(Dialog):
         self.sub.setObjectName("Muted")
         self.sub.setWordWrap(True)
         self.body.addWidget(self.sub)
-        head = QHBoxLayout()
         self.big = QLabel()
-        head.addWidget(self.big)
-        col = QVBoxLayout()
-        col.setSpacing(6)
-        self.bar = QProgressBar()
-        self.bar.setRange(0, 100)
-        self.bar.setTextVisible(False)
-        col.addWidget(self.bar)
-        self.stats = QLabel()
-        self.stats.setObjectName("Muted")
-        col.addWidget(self.stats)
-        head.addLayout(col, 1)
-        self.body.addLayout(head)
+        self.body.addWidget(self.big)
 
         self.warn = QFrame()
         wl = QHBoxLayout(self.warn)
@@ -191,21 +171,11 @@ class CopyDialog(Dialog):
         if t is None:
             return
         self.t = t
-        color = {"copy": theme.ACCENT, "done": theme.GREEN, "error": theme.ERROR}[t.state]
-        p = t.percent()
+        color = state_color(t.state)
         self.sub.setText(f"Arquivos copiados na sessão “{t.session}” e colados neste computador." if t.session else
                          "Arquivos copiados numa sessão RDP e colados neste computador.")
-        self.big.setText(f"{p}%")
-        self.big.setStyleSheet(f"font-size: 22pt; font-weight: 600; color: {color};")
-        self.bar.setValue(p)
-        self.bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; }}")
-        stats = f"{fmt_size(t.done_bytes())} de {fmt_size(t.total)}"
-        if t.state == "copy":
-            sp = t.speed()
-            stats += f"  ·  {fmt_size(sp)}/s  ·  {fmt_eta(t.eta())} restantes" if sp > 0 else "  ·  calculando…"
-        else:
-            stats += "  ·  concluída" if t.state == "done" else "  ·  interrompida"
-        self.stats.setText(stats)
+        self.big.setText({"copy": "Copiando…", "done": "Cópia concluída", "error": "Cópia interrompida"}[t.state])
+        self.big.setStyleSheet(f"font-size: 16pt; font-weight: 600; color: {color};")
 
         wc = theme.ERROR if t.state == "error" else (theme.GREEN if t.state == "done" else theme.WARN)
         self.warn.setStyleSheet(f"QFrame {{ background: {theme.alpha(wc, 0.12)}; border: 1px solid "
@@ -232,14 +202,9 @@ class CopyDialog(Dialog):
         self.kv.set("Origem", "Área de transferência do Windows" + (f" · sessão “{t.session}”" if t.session else ""))
         self.kv.set("Destino", t.destination or "—")
         self.kv.set("Colando com", t.app or "—")
-        if t.state == "copy" and t.current:
-            size = t.files.get(t.current, 0)
-            self.kv.set("Arquivo atual", f"{t.current} — {fmt_size(min(size, t.progress.get(t.current, 0)))} de "
-                                         f"{fmt_size(size)}")
-        else:
-            self.kv.set("Arquivo atual", "—")
-        done, total = t.counts()
-        self.kv.set("Arquivos", f"{done} de {total} concluído{'s' if total != 1 else ''}")
+        self.kv.set("Arquivo atual", t.current if t.state == "copy" and t.current else "—")
+        n = len(t.files)
+        self.kv.set("Arquivos", f"{n} arquivo{'s' if n != 1 else ''} · {fmt_size(t.total)}")
         self.b_open.setEnabled(bool(t.destination and os.path.isdir(t.destination)))
 
         labels = {"done": "Concluído", "wait": "Aguardando", "error": "Não copiado"}
@@ -255,9 +220,8 @@ class CopyDialog(Dialog):
         for i in range(self.tree.topLevelItemCount()):
             it = self.tree.topLevelItem(i)
             rel = it.data(0, Qt.UserRole)
-            st, pct = t.file_state(rel)
-            text = f"Copiando · {pct}%" if st == "copy" else (
-                f"Parou em {pct}%" if st == "error" and pct else labels[st])
+            st, _ = t.file_state(rel)
+            text = "Copiando" if st == "copy" else labels[st]
             it.setText(2, text)
             it.setForeground(2, QColor(colors[st]))
 

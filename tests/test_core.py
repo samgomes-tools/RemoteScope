@@ -525,3 +525,29 @@ def test_clipcopy_progress_follows_destination(tmp_path, monkeypatch):
     finally:
         r.kill()
     assert t.state == "done" and t.percent() == 100 and t.counts() == (3, 3)
+
+
+def test_clipcopy_shows_without_destination(tmp_path, monkeypatch):
+    """Mesmo sem descobrir a pasta de destino, uma leitura que continua vira aviso e termina como concluída."""
+    import subprocess
+    import sys
+    import time
+    from remotescope.core import clipcopy
+    src = tmp_path / "FreeRDP.4242.0xabc"
+    src.mkdir()
+    (src / "a.bin").write_bytes(os.urandom(600 * 1024))
+    reader = "import sys,time\nf=open(sys.argv[1],'rb')\nwhile f.read(32768): time.sleep(0.03)\n"
+    monkeypatch.setattr(clipcopy, "find_mounts", lambda mi=None: {4242: str(src)})
+    monkeypatch.setattr(clipcopy, "descendants", lambda pid: {pid})
+    monkeypatch.setattr(clipcopy, "END_GRACE", 0.5)
+    w = clipcopy.Watcher()
+    r = subprocess.Popen([sys.executable, "-c", reader, str(src / "a.bin")])
+    try:
+        for _ in range(80):
+            t = w.poll({4242: "x"})
+            if t and t.state != "copy":
+                break
+            time.sleep(0.15)
+    finally:
+        r.kill()
+    assert w.visible() and t.state == "done" and not t.destination

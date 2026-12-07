@@ -180,6 +180,8 @@ class Transfer:
         self.started = time.time()
         self.finished = 0.0
         self.last_seen = time.time()
+        self.active_polls = 0              # verificações seguidas com arquivo da área de transferência aberto
+        self.shown = False                 # já virou aviso na tela (então o fim também é mostrado)
         self._speed = []                   # (tempo, bytes) para a velocidade
 
     @property
@@ -297,6 +299,7 @@ class Watcher:
                 for rel, size in list_files(mount).items():
                     t.files.setdefault(rel, size)
             t.last_seen = now
+            t.active_polls += 1
             open_now = set()
             for (pid, rel), pos in reads.items():
                 open_now.add(rel)
@@ -312,6 +315,9 @@ class Watcher:
             t.closed -= open_now
             t.opened |= open_now
             t.check_destination()
+            if not t.shown:
+                t.shown = bool(t.destination or t.active_polls >= 3 or
+                               max(t.progress.values(), default=0) >= 1 << 20)
             t._speed.append((now, t.done_bytes()))
             t._speed = [x for x in t._speed if now - x[0] <= 6] or t._speed[-1:]
         elif t and t.state == "copy":
@@ -322,20 +328,24 @@ class Watcher:
         return self.transfer
 
     def visible(self):
-        """Só avisa quando é uma colagem de verdade: algum programa está gravando os arquivos em outra pasta.
-        Abrir um arquivo da área de transferência para ver, gerar miniatura ou prévia não mostra aviso."""
+        """Avisa quando é uma colagem de verdade: algum programa grava os arquivos em outra pasta, ou continua
+        lendo por mais de uma verificação, ou já leu 1 MB de um arquivo. Abrir um arquivo só para ver o tipo
+        ou gerar miniatura (leitura curta) não mostra aviso. Depois de mostrado, o fim (concluída ou
+        interrompida) também é mostrado."""
         t = self.transfer
-        return bool(t and t.destination and (t.done_bytes() >= MIN_BYTES or t.state != "copy"))
+        return bool(t and t.shown)
 
     @staticmethod
     def _end(t, now, vanished=False):
         t.finished = now
         t.closed |= t.opened
         t.check_destination()
-        if all(t._complete(r) or t.files[r] == 0 for r in t.files):
+        # concluída: todos inteiros no destino, ou o programa abriu e fechou todos sem os arquivos sumirem
+        # (pega os casos em que não dá para conferir o destino, como nome trocado por "arquivo (1).pdf")
+        if not vanished and all(t._complete(r) or r in t.closed or t.files[r] == 0 for r in t.files):
             t.state = "done"
             return
         t.state = "error"
         t.reason = ("Os arquivos deixaram de estar disponíveis no Windows: a janela ou o programa de origem foi "
                     "fechado, outra coisa foi copiada ou a sessão caiu." if vanished else
-                    "A leitura parou antes do fim: a cópia foi cancelada ou o Windows deixou de responder.")
+                    "A cópia parou antes do fim: foi cancelada ou o Windows deixou de responder.")

@@ -94,7 +94,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ### Arquivos
 - Aba **SFTP** com duas colunas (este computador × servidor), arrastar e soltar, fila de transferências com progresso.
 - No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
-- **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, ao colar no Linux arquivos copiados no Windows, aparece à direita da barra da sessão um aviso discreto com barra de progresso e porcentagem (azul copiando, verde concluída, vermelho interrompida). Ao passar o mouse, mostra a situação; ao clicar, abre uma janela com origem, destino, velocidade, tempo restante, a lista de arquivos e o aviso para **não fechar a janela de origem no Windows** até terminar, já que os arquivos são lidos do Windows durante a colagem.
+- **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, ao colar no Linux arquivos copiados no Windows, aparece à direita da barra da sessão um aviso discreto com a situação: **Copiando** (azul), **Concluída** (verde) ou **Interrompida** (vermelho). Ao passar o mouse, mostra a explicação; ao clicar, abre uma janela com origem, destino, a lista de arquivos e o aviso para **não fechar a janela de origem no Windows** até terminar, já que os arquivos são lidos do Windows durante a colagem.
 
 ### Atualizações
 - Ao abrir, o app consulta a **última versão publicada no GitHub** (no máximo uma vez por dia, em segundo plano).
@@ -342,7 +342,7 @@ RemoteScope/
 python3 -m pytest tests
 ```
 
-São 29 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
+São 31 testes: `tests/test_core.py` cobre perfis, importação, endereços, linha de comando do FreeRDP/SSH,
 cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), status, Wake-on-LAN, backup, verificação de atualizações e acompanhamento da cópia do Windows;
 `tests/test_ui.py` abre a janela principal e os diálogos.
 

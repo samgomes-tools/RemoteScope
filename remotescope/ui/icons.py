@@ -111,6 +111,8 @@ def _draw(name, p, s):
         p.drawEllipse(R(5.5, 1.8, 5, 5))
         poly((6.4, 6.4), (5.2, 10), (10.8, 10), (9.6, 6.4))
         poly((8, 10), (8, 14.5))
+    elif name == "ok":
+        poly((3, 8.5), (6.5, 12), (13, 4.5))
     elif name == "minimize":
         poly((3.5, 11.5), (12.5, 11.5))
     elif name == "menu":
