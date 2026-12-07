@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.1-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.6.2-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -194,11 +194,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.6.1-x86_64.AppImage
+chmod +x RemoteScope-2.6.2-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.6.1-x86_64.AppImage
+./RemoteScope-2.6.2-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -358,6 +358,11 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ---
 
 ## Histórico de versões
+
+### 2.6.2
+- **Atualizações:** o app avisa quando há versão nova publicada no GitHub (verificação automática diária e botão em Configurações → Sobre).
+- **Tela cheia:** botão **Minimizar** na barra flutuante; a sessão continua conectada e volta em tela cheia.
+- **Barra de status:** corrigido o texto “1 sessão aberta”.
 
 ### 2.4
 - **Layout novo:** grupos, protocolos e favoritas à esquerda; lista com filtro no centro; painel com prévia, status e CONECTAR à direita; conexão rápida na barra de cima.
