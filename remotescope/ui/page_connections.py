@@ -1593,8 +1593,6 @@ class ConnectionsPage(QWidget):
         l.addWidget(self.sep_sess)
         self.t_home = tool("Conexões", self.go_home, "Voltar para a lista de conexões (as sessões continuam abertas)",
                            ico="all")
-        from .widgets import app_icon
-        self.t_home.setIcon(app_icon())
         l.insertWidget(0, self.t_home)
         self.sep_home = vsep(6)
         l.insertWidget(1, self.sep_home)
