@@ -177,6 +177,9 @@ class SidePanel(QWidget):
         def act(text, ico, slot, tip=None, danger=False):
             from PySide6.QtWidgets import QSizePolicy
             b = tool(text, slot, tip, ico=ico)
+            # já nasce dentro do painel: sem dono, o botão aparecia por um instante como janelinha solta ao abrir
+            b.setParent(inner)
+            b.hide()
             if danger:
                 b.setObjectName("SideActDanger")
                 b.setIconSize(QSize(16, 16))
