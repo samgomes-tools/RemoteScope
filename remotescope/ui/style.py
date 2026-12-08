@@ -161,7 +161,7 @@ QToolButton#QuickGo, QPushButton#QuickGo {{ border-radius: 6px; padding: 3px 14p
 QWidget#GroupPane {{ background: {side}; border-right: 1px solid {soft}; }}
 QListWidget#Groups::item, QListWidget#Tools::item {{ min-height: 34px; margin: 1px 6px; }}
 QListWidget#Groups::item:hover, QListWidget#Tools::item:hover {{ background: {hover}; border-radius: 6px; }}
-QListWidget#Groups::item:selected, QListWidget#Tools::item:selected {{ background: {sel}; border: none;
+QListWidget#Groups::item:selected, QListWidget#Tools::item:selected {{ background: transparent; border: none;
     border-radius: 6px; color: {T.TITLE}; }}
 
 /* lista: linhas mais altas, sem listras, seleção arredondada */
@@ -200,7 +200,13 @@ QTabWidget#Sessions::tab-bar {{ left: 6px; }}
 /* configurações */
 QListWidget#SettingsCats {{ background: {side}; border-right: 1px solid {soft}; padding: 8px; }}
 QListWidget#SettingsCats::item {{ border-radius: 6px; min-height: 34px; }}
-QListWidget#SettingsCats::item:selected {{ background: {sel}; border: none; }}
+QListWidget#SettingsCats::item:selected {{ background: transparent; border: none; color: {T.TITLE}; }}
+
+/* aviso flutuante (notificação passiva do Kirigami: sempre no esquema complementar, escuro) */
+QWidget#Toast {{ background: {"#3b4045" if T.DARK else "#31363b"}; border: 1px solid {T.alpha("#fcfcfc", 0.10)};
+    border-radius: 8px; }}
+QLabel#ToastText {{ color: #fcfcfc; background: transparent; }}
+QLabel#PlaceholderTitle {{ color: {T.MUTED}; font-size: 13pt; font-weight: 600; background: transparent; }}
 QWidget#SettingsPage {{ background: {T.BG}; }}
 QWidget#Card {{ border-radius: 10px; border: 1px solid {soft}; }}
 QTabWidget#Form::pane {{ border-radius: 8px; border: 1px solid {soft}; }}

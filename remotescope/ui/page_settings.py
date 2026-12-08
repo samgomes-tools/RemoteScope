@@ -51,8 +51,10 @@ class SettingsPage(QWidget):
         self.cats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         body.addWidget(self.cats)
 
-        self.pages = QStackedWidget()
+        from .motion import FadeStack, SlidingHighlight
+        self.pages = FadeStack()
         body.addWidget(self.pages, 1)
+        self._glide = SlidingHighlight(self.cats)
         self.forms = {}
         for key, title, ico, sub in CATEGORIES:
             it = QListWidgetItem(QIcon.fromTheme(ico), title)
@@ -158,6 +160,8 @@ class SettingsPage(QWidget):
         self.places = QCheckBox("Painel de lugares (esquerda)")
         self.info = QCheckBox("Painel de informações (direita)")
         self._checks("general", "Mostrar:", self.places, self.info)
+        self.anim = QCheckBox("Animações da interface (seguem a velocidade escolhida no Plasma)")
+        self._checks("general", "Efeitos:", self.anim)
         self._sep("general")
         self.proto = self._combo([(p, p) for p in PROTOCOLS])
         self.proto.setMinimumWidth(140)
@@ -314,6 +318,7 @@ class SettingsPage(QWidget):
         self._set(self.view, s["view_mode"])
         self.places.setChecked(s["places_panel"])
         self.info.setChecked(s["info_panel"])
+        self.anim.setChecked(s["animations"])
         self.embed.setChecked(s["embed_sessions"])
         self.mon.setChecked(s["monitor_enabled"])
         self.interval.setEnabled(s["monitor_enabled"])
@@ -387,6 +392,7 @@ class SettingsPage(QWidget):
         return {
             "start_tab": self.start.currentData(), "view_mode": self.view.currentData(),
             "places_panel": self.places.isChecked(), "info_panel": self.info.isChecked(),
+            "animations": self.anim.isChecked(),
             "embed_sessions": self.embed.isChecked(), "monitor_enabled": self.mon.isChecked(),
             "monitor_interval": self.interval.currentData(), "thumbnails": self.thumbs.isChecked(),
             "force_xwayland": self.xw.isChecked(), "keyboard_grab_default": self.grab.isChecked(),

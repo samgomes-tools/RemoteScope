@@ -58,6 +58,9 @@ class MainWindow(QMainWindow):
         self.pages = {"connections": self.p_conn, "diag": self.p_diag, "settings": self.p_set}
         rl.addWidget(self.p_conn, 1)
         self.setCentralWidget(root)
+        from . import motion
+        motion.set_enabled(self.settings["animations"])
+        self.toast = motion.Toast(root)
         sb = QStatusBar()
         sb.setSizeGripEnabled(True)
         self.status = QLabel()
@@ -231,6 +234,11 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(title)
 
     def flash(self, text, ms=5000):
+        """Aviso rápido. Na lista: aviso flutuante no rodapé (como no Plasma). Numa sessão (as janelas embutidas
+        do FreeRDP/xterm ficariam por cima dele): na barra de status."""
+        if self.p_conn.current_session() is None:
+            self.toast.show_text(text, ms)
+            return
         self._flash = text
         self.status.setText(html.escape(text))
         QTimer.singleShot(ms, self._end_flash)
@@ -241,6 +249,8 @@ class MainWindow(QMainWindow):
 
     def _settings_saved(self):
         st = self.settings
+        from . import motion
+        motion.set_enabled(st["animations"])
         home = self.p_conn.home
         if home.view != st["view_mode"]:
             home.set_view(st["view_mode"])
@@ -331,6 +341,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self.p_conn.reposition_floatbar()
+        self.toast.reposition()
 
     # ------------------------------------------------------------ atualizações
     def open_url(self, url):

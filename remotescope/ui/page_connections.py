@@ -223,10 +223,29 @@ class SidePanel(QWidget):
         del_row.addStretch(1)
         del_row.addWidget(self.b_del)
         lay.addLayout(del_row)
-        self.empty = QLabel("Selecione uma conexão para ver os detalhes.")
-        self.empty.setObjectName("Muted")
-        self.empty.setWordWrap(True)
-        lay.addWidget(self.empty)
+        self.empty = QWidget()
+        el = QVBoxLayout(self.empty)
+        el.setContentsMargins(10, 0, 10, 0)
+        el.setSpacing(8)
+        el.addStretch(1)
+        ic = QLabel()
+        ic.setPixmap(icons.icon("monitor", theme.MUTED, 64).pixmap(64, 64))
+        ic.setAlignment(Qt.AlignCenter)
+        ic.setStyleSheet("background: transparent;")
+        el.addWidget(ic)
+        et = QLabel("Nenhuma conexão selecionada")
+        et.setObjectName("PlaceholderTitle")
+        et.setAlignment(Qt.AlignCenter)
+        et.setWordWrap(True)
+        el.addWidget(et)
+        es = QLabel("Escolha uma na lista para ver a prévia, os detalhes e as ações.")
+        es.setObjectName("Muted")
+        es.setAlignment(Qt.AlignCenter)
+        es.setWordWrap(True)
+        el.addWidget(es)
+        el.addStretch(1)
+        lay.addWidget(self.empty, 50)  # vazio: a mensagem fica no meio do painel
+        self._shown_id = None
         self.show_conn(None)
 
     def _placeholder(self, c):
@@ -252,6 +271,11 @@ class SidePanel(QWidget):
         return pm
 
     def show_conn(self, c, saved=True, has_pw=False):
+        cid = c.id if c is not None else None
+        if cid != getattr(self, "_shown_id", None):
+            from .motion import crossfade
+            crossfade(self, 150)
+            self._shown_id = cid
         widgets = (self.thumb, self.title, self.sub, self.b_connect, self.b_del, self.card, self.kv, self.notes,
                    self.status)
         for w in widgets:
@@ -355,8 +379,8 @@ class PlaceDelegate(QStyledItemDelegate):
         p.save()
         x = opt.rect.left() + 10
         if not o.icon.isNull():
-            o.icon.paint(p, QRect(x, opt.rect.center().y() - 8, 16, 16))
-            x += 24
+            o.icon.paint(p, QRect(x, opt.rect.center().y() - 9, 18, 18))
+            x += 27
         p.setPen(QColor(theme.TITLE))
         p.drawText(QRect(x, opt.rect.top(), opt.rect.right() - x - 34, opt.rect.height()),
                    Qt.AlignLeft | Qt.AlignVCenter, idx.data())
@@ -487,6 +511,8 @@ class HomeTab(QWidget):
             self.tools.addItem(it)
         self.tools.setFixedHeight(64)
         ll.addWidget(self.tools)
+        from .motion import SlidingHighlight
+        self._glide = (SlidingHighlight(self.groups), SlidingHighlight(self.tools))
         self.left = left
         lay.addWidget(left)
         self.pages = {}
@@ -515,7 +541,8 @@ class HomeTab(QWidget):
         self.search.setFixedWidth(250)
         hl.addWidget(self.search)
         ml.addWidget(head)
-        self.stack = QStackedWidget()
+        from .motion import FadeStack
+        self.stack = FadeStack(slide=0)
         self.tree = QTreeWidget()
         self.tree.setObjectName("ConnList")
         self.tree.setHeaderLabels(COLS)
@@ -605,7 +632,8 @@ class HomeTab(QWidget):
         self.stack.addWidget(self.empty)
         ml.addWidget(self.stack)
         # o centro mostra a lista ou uma página (Diagnóstico, Configurações)
-        self.center = QStackedWidget()
+        from .motion import FadeStack
+        self.center = FadeStack()
         self.center.addWidget(mid)
         self.listpage = mid
         lay.addWidget(self.center, 1)
