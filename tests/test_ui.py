@@ -30,9 +30,10 @@ def test_main_window_and_dialogs(tmp_path, monkeypatch):
     t = w.p_conn.home.tree
     assert t.topLevelItemCount() == 3
     assert t.topLevelItem(0).text(0) == "A" and t.topLevelItem(0).data(0, Qt.UserRole + 5)  # favoritas no topo
-    w.p_conn.home.search.setText("ssh")
+    assert not hasattr(w.p_conn.home, "search")  # sem o campo Filtrar: a lateral separa as conexões
+    w.p_conn.home.select_place(("proto", "SSH"))
     assert t.topLevelItemCount() == 1
-    w.p_conn.home.search.setText("")
+    w.p_conn.home.select_place(("all", None))
     for k in ("diag", "settings", "connections"):
         w.go(k)
         app.processEvents()

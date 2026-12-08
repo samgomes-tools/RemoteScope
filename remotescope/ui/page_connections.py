@@ -527,6 +527,7 @@ class HomeTab(QWidget):
         hl = QHBoxLayout(head)
         hl.setContentsMargins(12, 6, 8, 6)
         hl.setSpacing(10)
+        head.setMinimumHeight(44)  # mesma altura de quando havia o campo Filtrar
         self.heading = QLabel("Todas as conexões")
         self.heading.setObjectName("ListTitle")
         hl.addWidget(self.heading)
@@ -534,12 +535,6 @@ class HomeTab(QWidget):
         self.count.setObjectName("Muted")
         hl.addWidget(self.count, 0, Qt.AlignVCenter)
         hl.addStretch(1)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Filtrar…")
-        self.search.addAction(icons.icon("search"), QLineEdit.LeadingPosition)
-        self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(250)
-        hl.addWidget(self.search)
         ml.addWidget(head)
         from .motion import FadeStack
         self.stack = FadeStack(slide=0)
@@ -641,7 +636,6 @@ class HomeTab(QWidget):
         lay.addWidget(self.side)
         left.setVisible(page.settings["places_panel"])
 
-        self.search.textChanged.connect(lambda _: self.refill())
         self.groups.currentRowChanged.connect(lambda _: self._place_changed())
         self.tools.itemClicked.connect(lambda it: self.show_page(it.data(Qt.UserRole)[1]))
         self.grid.currentItemChanged.connect(lambda cur, _p: self._grid_pick(cur))
@@ -888,10 +882,6 @@ class HomeTab(QWidget):
                 items = [c for c in items if c.protocol == key[1]]
             elif key[0] == "group":
                 items = [c for c in items if c.group == key[1]]
-        q = self.search.text().strip().lower()
-        if q:
-            items = [c for c in items if q in " ".join((c.name, c.host, c.username, c.group, c.protocol,
-                                                         c.notes)).lower()]
         titles = {"all": "Todas as conexões", "fav": "Favoritas", "recent": "Recentes"}
         self.heading.setText(titles.get(key[0]) or (f"Grupo {key[1]}" if key[0] == "group" else f"Conexões {key[1]}"))
         self.count.setText(f"{len(items)} {'conexão' if len(items) == 1 else 'conexões'}")

@@ -66,7 +66,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 ## Recursos
 
 ### Conexões
-- Lista com **grupos**, **favoritas**, **recentes** e filtro por protocolo; filtro de texto instantâneo.
+- Lista com **grupos**, **favoritas**, **recentes** e filtro por protocolo.
 - Duas vistas: **lista detalhada** (colunas ordenáveis) e **cartões** com miniatura.
 - Painel lateral com **prévia da última imagem** da sessão, status, detalhes e ações (conectar, editar, duplicar, favoritar, excluir).
 - **Conexão rápida** na barra de cima: `192.168.0.10`, `usuario@servidor:2222`, `rdp://host`, `vnc://host:1`, `ssh://host`.
@@ -372,6 +372,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Visual modernizado, no jeito do Plasma 6** (continua seguindo o tema do KDE, claro ou escuro): cantos arredondados, destaques suaves na seleção, lista mais arejada e sem listras, painel da direita com os detalhes num cartão e botões quadrados de ícone e texto (Excluir separado, no rodapé), abas das sessões arredondadas.
 - **Barra da sessão reorganizada:** o botão **Conexões** (volta para a lista) fica na ponta esquerda, ao lado de Tela cheia, e as abas de baixo mostram só as sessões abertas. Ferramentas em grupos (tela · teclado e mouse · captura e arquivos) e **Desconectar** em vermelho, sozinho na ponta direita, depois do indicador da conexão. Corrigida a linha da barra que sumia em cima da aba selecionada.
 - **Animações no jeito do Plasma 6:** o destaque da seleção desliza entre os itens da lateral e das Configurações, as páginas trocam com um esmaecer e um leve deslizar, o painel da direita esmaece ao trocar de conexão e os avisos aparecem numa caixinha flutuante no rodapé. Seguem a velocidade de animação do Plasma e podem ser desligadas em Configurações → Geral → Efeitos. Painel sem seleção com mensagem centralizada e ícones da lateral um pouco maiores.
+- **Sem o campo Filtrar** em cima da lista: grupos, favoritas e protocolos na lateral já separam as conexões.
 - **Abertura limpa:** os botões do painel da direita não piscam mais como janelinhas soltas por um instante ao abrir o app.
 - **Reajustar a tela:** em **Resolução**, clicar de novo em "Ajustar à aba (automática)" quando ela já está escolhida força um novo ajuste da tela ao tamanho da aba (antes era preciso escolher outra resolução e voltar).
 - **Gerenciador de arquivos por SSH no estilo do WinSCP:** dois lados com navegação própria, teclas F2–F9, editar arquivo do servidor com envio automático ao salvar, permissões (chmod), mover, ocultos e aviso de arquivo existente. Conexões SSH podem abrir direto nos arquivos, e `sftp://` funciona na conexão rápida.
