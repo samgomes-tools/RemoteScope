@@ -14,6 +14,7 @@
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
+  <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-GPL%20v3-blue"></a>
   <img alt="Pacote" src="https://img.shields.io/badge/pacote-AppImage-a4d007">
 </p>
 
@@ -426,3 +427,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 - Ícones do tema **Breeze** (KDE), licença LGPL, incluídos em `remotescope/assets/icons`.
 - Motores externos: [FreeRDP](https://www.freerdp.com/) e [OpenSSH](https://www.openssh.com/); SSH embutido com [Paramiko](https://www.paramiko.org/); interface em [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/).
+
+## Licença
+
+RemoteScope é software livre, distribuído sob a [GNU General Public License v3.0](LICENSE).
