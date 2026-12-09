@@ -1111,8 +1111,11 @@ class ProcessSession(Session):
 
     def _external_alive(self):
         if self.proc and self.proc.state() == QProcess.Running and self.state == "connecting":
-            self.set_state("external", "A sessão foi aberta em uma janela separada (sem X11/XWayland não dá "
-                                       "para embutir na aba). Feche aquela janela ou clique em Encerrar.")
+            self.set_state("external", f"A sessão foi aberta em uma janela separada ({self.external_why()}). "
+                                       "Feche aquela janela ou clique em Encerrar.")
+
+    def external_why(self):
+        return "sem X11/XWayland não dá para embutir na aba"
 
     def _read(self):
         if not self.proc:
@@ -1351,16 +1354,24 @@ class RDPSession(ProcessSession):
     def supports(self, feature):
         return feature in ("screenshot", "fullscreen", "grab", "cad", "scale")
 
+    def external_why(self):
+        if rdp.remoteapp(self.conn):
+            return f"RemoteApp: só o programa {rdp.remoteapp(self.conn)[0]}, sem a área de trabalho"
+        if self.conn.rdp_multimon:
+            return "tela cheia em todos os monitores; Ctrl+Alt+Enter sai da tela cheia"
+        return super().external_why()
+
     def argv(self):
         fr = self.env.freerdp if self.env else None
         if not fr:
             raise RuntimeError("O FreeRDP não está instalado. Abra o Diagnóstico e clique em Instalar.")
-        embed = self.can_embed() and fr["x11"]
-        if self.can_embed() and not fr["x11"]:
+        sep = rdp.separate_window(self.conn)
+        embed = self.can_embed() and fr["x11"] and not sep
+        if self.can_embed() and not fr["x11"] and not sep:
             x = next((f for f in fr["all"] if f["x11"]), None)
             if x:
                 fr, embed = x, True
-        if not embed:
+        if not embed and not sep:
             # fora do X11: prefere o cliente SDL/Wayland, que abre a própria janela
             fr = next((f for f in fr["all"] if not f["x11"]), fr)
         size = self.host.phys_size() if embed else None

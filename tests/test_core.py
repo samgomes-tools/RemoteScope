@@ -618,3 +618,53 @@ def test_rdp_new_connection_shares_home_and_printers(tmp_path, monkeypatch):
     argv, stdin = rdp.build(c, {"path": "xfreerdp3", "major": 3, "opts": []}, "p")
     lines = (stdin or "").splitlines() + argv
     assert not any("Home" in x or x.startswith("/printer") for x in lines)
+
+
+def test_rdp_devices_multimon_remoteapp(tmp_path):
+    from remotescope.core import rdp
+    from remotescope.core.profiles import Connection
+    fr = {"path": "xfreerdp3", "major": 3, "opts": []}
+    c = Connection(name="ERP", protocol="RDP", host="h", rdp_home=False, rdp_printers=False)
+    c.rdp_smartcard = c.rdp_removable = c.rdp_usb = True
+    a, s = rdp.build(c, fr, "p")
+    lines = (s or "").splitlines() + a
+    assert "/smartcard" in lines and "/drive:hotplug,*" in lines and "/usb:auto" in lines
+    c.rdp_multimon = True
+    assert rdp.separate_window(c)
+    a, s = rdp.build(c, fr, "p")
+    lines = (s or "").splitlines() + a
+    assert "/f" in lines and "/multimon" in lines
+    c.rdp_remoteapp, c.rdp_remoteapp_args = r"C:\Sistema\erp.exe", "/empresa 1"
+    a, s = rdp.build(c, fr, "p")
+    lines = (s or "").splitlines() + a
+    assert r"/app:program:C:\Sistema\erp.exe,name:ERP,cmd:/empresa 1" in lines
+    assert "/f" not in lines and "+dynamic-resolution" not in lines
+    a, s = rdp.build(c, {"path": "xfreerdp", "major": 2, "opts": []}, "p")
+    assert r"/app:C:\Sistema\erp.exe" in a and "/app-name:ERP" in a
+
+
+def test_rdp_file_options_and_no_home(tmp_path):
+    from remotescope.core import profiles
+    f = tmp_path / "Sistema.rdp"
+    f.write_text("full address:s:10.0.0.5\r\nusername:s:EMP\\joao\r\nremoteapplicationmode:i:1\r\n"
+                 "remoteapplicationprogram:s:||ERP\r\nremoteapplicationname:s:ERP da empresa\r\n"
+                 "redirectsmartcards:i:1\r\ndrivestoredirect:s:DynamicDrives\r\nuse multimon:i:1\r\n",
+                 encoding="utf-16")
+    c = profiles.parse_rdp_file(str(f))
+    assert c.host == "10.0.0.5" and c.username == "joao" and c.domain == "EMP"
+    assert c.rdp_remoteapp == "||ERP" and c.name == "ERP da empresa"
+    assert c.rdp_smartcard and c.rdp_removable and c.rdp_multimon and not c.rdp_home
+
+
+def test_desktop_association(tmp_path, monkeypatch):
+    from remotescope.core import desktop
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("APPIMAGE", "")
+    ran = []
+    monkeypatch.setattr(desktop, "_run", ran.append)  # sem mexer no mimeapps.list de verdade
+    p = desktop.associate(b"\x89PNG")
+    text = open(p).read()
+    assert "Exec=" in text and "%U" in text and "application/x-rdp" in text
+    assert (tmp_path / "mime" / "packages" / "remotescope.xml").exists()
+    assert (tmp_path / "icons" / "hicolor" / "256x256" / "apps" / "remotescope.png").exists()
+    assert ["xdg-mime", "default", "remotescope.desktop", "application/x-rdp"] in ran

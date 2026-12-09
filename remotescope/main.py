@@ -55,6 +55,10 @@ def main(argv=None):
     QCoreApplication.setOrganizationName("RemoteScope")
     app = QApplication([a for a in argv if a != "--wayland"])
     app.setDesktopFileName("remotescope")
+    # um RemoteScope só: se já está aberto, entrega o arquivo/endereço (duplo clique num .rdp) a ele e sai
+    from .ui import opener
+    if opener.forward(opener.wanted(argv[1:])):
+        return 0
     # textos padrão do Qt (diálogos de arquivo, OK/Cancelar) em português
     from PySide6.QtCore import QLibraryInfo, QTranslator
     tr = QTranslator(app)
@@ -69,16 +73,12 @@ def main(argv=None):
     app.setWindowIcon(app_icon())
     w = MainWindow()
     w.show()
+    opener.Listener(w)
     # remotescope rdp://servidor  |  remotescope arquivo.rdp / .remmina
-    for a in argv[1:]:
-        if a.startswith(("rdp://", "vnc://", "ssh://")):
-            w.p_conn.q_addr.setText(a)
-            w.p_conn.quick_connect()
-        elif a.lower().endswith((".rdp", ".remmina")) and os.path.isfile(a):
-            from .core import profiles
-            c = profiles.parse_rdp_file(a) if a.lower().endswith(".rdp") else profiles.parse_remmina(a)
-            if c:
-                w.p_conn.open(c)
+    args = opener.wanted(argv[1:])
+    if args:
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(300, lambda: opener.open_args(w, args))
     ret = app.exec()
     w.p_conn.close_all()
     # tudo já foi salvo em disco; sair direto evita a destruição fora de ordem dos objetos Qt

@@ -369,6 +369,10 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.1
+- **Abrir arquivos .rdp com dois cliques:** em Configurações → Dados, o botão **Abrir .rdp e rdp:// com o RemoteScope** registra o app como padrão para arquivos .rdp e .remmina e links rdp://. Com o app já aberto, o arquivo vai para a janela aberta (sem abrir outra). Antes de conectar, o app mostra o servidor e o que o arquivo compartilha, para você confirmar; um arquivo de fora nunca compartilha a sua pasta pessoal.
+- **Tela cheia em todos os monitores (RDP):** opção na aba RDP da conexão; a sessão abre na janela do próprio FreeRDP ocupando todos os monitores (Ctrl+Alt+Enter sai da tela cheia).
+- **RemoteApp:** informe o programa do Windows (ex.: `||Excel` ou `C:\Sistema\erp.exe`) e só ele abre, numa janela própria, sem a área de trabalho. Arquivos .rdp de RemoteApp também abrem assim.
+- **Mais aparelhos no Windows remoto:** pendrives e HDs externos (inclusive os conectados com a sessão aberta), leitor de cartão e token (certificado digital A3, e-CPF, e-CNPJ; precisa do serviço pcscd) e outros aparelhos USB.
 - **Sem o botão Excluir no painel da direita:** excluir uma conexão fica no menu do botão direito e na tecla Delete.
 - **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
 - **Aviso ao ligar a área de transferência (RDP):** ao marcar "Compartilhar a área de transferência" na conexão, uma janela explica que, ao colar aqui arquivos copiados no Windows, fechar a janela de origem no Windows faz a cópia falhar. A janela não abre mais sozinha a cada cópia (o botão "Copiando" na barra da sessão continua mostrando os detalhes).

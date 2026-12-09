@@ -69,6 +69,20 @@ def perf_args(conn, fr, has):
     return out
 
 
+def remoteapp(conn):
+    """(programa, argumentos) do RemoteApp, ou None para a área de trabalho inteira.
+    Vírgulas quebrariam a opção /app do FreeRDP 3; o caminho e os argumentos não podem tê-las."""
+    prog = (getattr(conn, "rdp_remoteapp", "") or "").strip()
+    if not prog:
+        return None
+    return prog.replace(",", " "), (getattr(conn, "rdp_remoteapp_args", "") or "").strip().replace(",", " ")
+
+
+def separate_window(conn):
+    """RemoteApp e vários monitores abrem na janela do próprio FreeRDP (não cabem numa aba)."""
+    return bool(remoteapp(conn) or getattr(conn, "rdp_multimon", False))
+
+
 def build(conn, fr, password="", size=None, parent=None, settings=None, scale=None, smart_fallback=False, no_audio=False, target=None,
           grab_keyboard=True, system_layout="", watch_display=False):
     """Retorna (argv, texto_para_stdin). A senha nunca vai na linha de comando (apareceria no ps):
@@ -90,6 +104,7 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
         a.append(f"/d:{conn.domain}")
     a.append(f"/t:{conn.title()} — RemoteScope")
     w, h = size or (1280, 800)
+    app = remoteapp(conn)
     fixed = conn.resolution if re.match(r"^\d+x\d+$", conn.resolution or "") else ""
     if fixed:
         # resolução fixa: o FreeRDP escala para o tamanho da janela (smart-sizing); a escala 1:1 é feita
@@ -102,7 +117,7 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
         a.append(f"/smart-sizing:{w}x{h}" if parent else "/smart-sizing")
     else:
         a.append(f"/size:{w}x{h}")
-        if has("dynamic-resolution"):
+        if has("dynamic-resolution") and not app:
             a.append("+dynamic-resolution")
     a.append(f"/bpp:{conn.color_depth or 32}")
     kb = keyboard_for(conn, system_layout)
@@ -172,6 +187,21 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
             a.append(f"/printer:{name}" + (f",{drv}" if drv else ""))
         else:
             a.append("/printer")  # todas
+    if conn.rdp_smartcard and has("smartcard"):
+        a.append("/smartcard")  # todos os leitores (certificado digital A3, token)
+    if conn.rdp_removable:
+        a.append("/drive:hotplug,*")  # pendrives e HDs externos, inclusive os conectados depois
+    if conn.rdp_usb and has("usb"):
+        a.append("/usb:auto")  # aparelhos USB conectados com a sessão aberta (teclado e mouse ficam aqui)
+    if app:
+        prog, args = app
+        if v3:
+            a.append(f"/app:program:{prog},name:{conn.title()}" + (f",cmd:{args}" if args else ""))
+        else:
+            a += [f"/app:{prog}", f"/app-name:{conn.title()}"] + ([f"/app-cmd:{args}"] if args else [])
+    elif conn.rdp_multimon and not parent:
+        # janela própria do FreeRDP em tela cheia, ocupando todos os monitores
+        a += ["/f"] + (["/multimon"] if has("multimon") else [])
     if conn.rdp_gateway:
         a.append(f"/g:{conn.rdp_gateway}")
     a += perf_args(conn, fr, has)

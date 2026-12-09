@@ -52,6 +52,12 @@ class Connection:
     rdp_printer: str = ""          # "" = todas as impressoras deste PC; "@default" = só a padrão; ou o nome de uma
     rdp_printer_driver: str = ""   # driver no Windows ("" = o padrão do FreeRDP)
     rdp_gateway: str = ""
+    rdp_multimon: bool = False     # tela cheia em todos os monitores (janela própria do FreeRDP)
+    rdp_remoteapp: str = ""        # RemoteApp: programa do Windows (caminho ou ||apelido); vazio = área de trabalho
+    rdp_remoteapp_args: str = ""   # argumentos do programa
+    rdp_smartcard: bool = False    # leitor de cartão / token (certificado digital A3, e-CPF, e-CNPJ)
+    rdp_removable: bool = False    # pendrives e HDs externos conectados neste computador
+    rdp_usb: bool = False          # outros aparelhos USB (redirecionamento direto, precisa de permissão no Linux)
     rdp_quality: str = "auto"      # auto, lan, broadband, modem
     rdp_perf: str = "auto"         # modo da imagem: auto, smooth (fluido, rede local), light (leve, internet lenta)
     rdp_keyboard: str = "auto"     # auto (igual ao deste PC), abnt2, abnt, us, us-intl, pt
@@ -325,6 +331,17 @@ def parse_rdp_file(path):
     w, h = vals.get("desktopwidth", ""), vals.get("desktopheight", "")
     if vals.get("screen mode id") == "1" and w.isdigit() and h.isdigit():
         c.resolution = f"{w}x{h}"
+    # o arquivo pode ter vindo de qualquer lugar: só compartilha o que ele pede, e nunca a pasta pessoal
+    c.rdp_home = False
+    c.rdp_smartcard = vals.get("redirectsmartcards", "0") == "1"
+    drives = vals.get("drivestoredirect", "")
+    c.rdp_removable = "dynamicdrives" in drives.lower() or drives.strip() == "*"
+    c.rdp_multimon = vals.get("use multimon", "0") == "1"
+    if vals.get("remoteapplicationmode", "0") == "1" and vals.get("remoteapplicationprogram"):
+        c.rdp_remoteapp = vals["remoteapplicationprogram"]
+        c.rdp_remoteapp_args = vals.get("remoteapplicationcmdline", "")
+        if vals.get("remoteapplicationname"):
+            c.name = vals["remoteapplicationname"]
     return c
 
 

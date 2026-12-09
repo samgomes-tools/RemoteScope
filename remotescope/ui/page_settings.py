@@ -243,6 +243,8 @@ class SettingsPage(QWidget):
                                     lambda: win().import_remmina(), "Lê ~/.local/share/remmina"))
         f.addRow("Arquivos:", action("Importar arquivos .remmina ou .rdp…", "document-open",
                                      lambda: win().import_files(), "Escolha um ou mais arquivos"))
+        f.addRow("Arquivos .rdp:", action("Abrir .rdp e rdp:// com o RemoteScope", "document-open-remote",
+                                          self._associate, "Duplo clique num arquivo .rdp abre a conexão aqui"))
         self._sep("data")
         f.addRow("Backup:", action("Exportar todas as conexões…", "document-save",
                                    lambda: win().export_backup(), "Arquivo .rsbackup protegido por senha"))
@@ -311,6 +313,24 @@ class SettingsPage(QWidget):
     @staticmethod
     def _set(combo, value):
         combo.setCurrentIndex(max(0, combo.findData(value)))
+
+    def _associate(self):
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from ..core import desktop
+        from .kit import message
+        from .widgets import logo_pixmap
+        buf = QBuffer(ba := QByteArray())
+        buf.open(QIODevice.WriteOnly)
+        logo_pixmap(256).save(buf, "PNG")
+        try:
+            desktop.associate(bytes(ba))
+        except OSError as e:
+            message(self.window(), "Arquivos .rdp", "Não foi possível registrar o RemoteScope.", "error", str(e))
+            return
+        message(self.window(), "Arquivos .rdp",
+                "Pronto: arquivos .rdp e .remmina e links rdp:// agora abrem no RemoteScope.", "ok",
+                "Antes de conectar, o app mostra o servidor e o que o arquivo compartilha, para você confirmar."
+                "\n\nSe você mover o AppImage de pasta, clique de novo neste botão.")
 
     def _fill(self, s, shots_dir):
         self._loading = True
