@@ -9,7 +9,7 @@ QM=$(python3 -c "from PySide6.QtCore import QLibraryInfo as L; print(L.path(L.Tr
 rm -rf build/pyi AppDir
 pyinstaller --noconfirm --clean --onedir --name remotescope --windowed \
   --distpath build/pyi/dist --workpath build/pyi/work --specpath build/pyi \
-  --exclude-module tkinter --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml \
+  --exclude-module tkinter --exclude-module PySide6.QtQml \
   --exclude-module yaml --exclude-module numpy \
   --collect-submodules paramiko --hidden-import cryptography --hidden-import bcrypt --hidden-import nacl \
   --add-data "$QM:PySide6/Qt/translations" \

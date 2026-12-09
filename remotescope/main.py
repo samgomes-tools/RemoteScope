@@ -56,8 +56,11 @@ def main(argv=None):
     app = QApplication([a for a in argv if a != "--wayland"])
     app.setDesktopFileName("remotescope")
     # um RemoteScope só: se já está aberto, entrega o arquivo/endereço (duplo clique num .rdp) a ele e sai
-    from .ui import opener
-    if opener.forward(opener.wanted(argv[1:])):
+    try:
+        from .ui import opener
+    except ImportError:  # sem o QtNetwork: abre normalmente, só sem o "uma janela só"
+        opener = None
+    if opener and opener.forward(opener.wanted(argv[1:])):
         return 0
     # textos padrão do Qt (diálogos de arquivo, OK/Cancelar) em português
     from PySide6.QtCore import QLibraryInfo, QTranslator
@@ -73,9 +76,10 @@ def main(argv=None):
     app.setWindowIcon(app_icon())
     w = MainWindow()
     w.show()
-    opener.Listener(w)
+    if opener:
+        opener.Listener(w)
     # remotescope rdp://servidor  |  remotescope arquivo.rdp / .remmina
-    args = opener.wanted(argv[1:])
+    args = opener.wanted(argv[1:]) if opener else []
     if args:
         from PySide6.QtCore import QTimer
         QTimer.singleShot(300, lambda: opener.open_args(w, args))
