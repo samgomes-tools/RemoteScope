@@ -65,6 +65,17 @@ class SessionTabs(QTabWidget):
         self.setTabBar(SessionTabBar(self))
 
 
+def files_useful(s):
+    """O botão Arquivos da sessão só aparece quando faz algo que o próprio Windows não faz: no SSH, transferir
+    arquivos; no RDP, abrir aqui a pasta compartilhada que a conexão escolheu. Sem pasta escolhida não aparece:
+    a pasta pessoal já está no Windows como "Home" e os arquivos se acessam pelo Explorer de lá."""
+    if s is None:
+        return False
+    if s.proto == "SSH":
+        return True
+    return s.proto == "RDP" and bool(s.conn.rdp_share_folder)
+
+
 def engine_opts(c):
     """O que o programa da sessão (FreeRDP, VNC, SSH) recebe ao conectar: mudou, só vale depois de reconectar.
     Nome, grupo, favorita e anotações ficam de fora."""
@@ -2067,6 +2078,7 @@ class ConnectionsPage(QWidget):
             self.open(c, files=False)
 
     def files_current(self):
+        """SSH: gerenciador de arquivos (SFTP). RDP: abre aqui a pasta compartilhada da conexão."""
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
         s = self.current_session()
@@ -2076,22 +2088,8 @@ class ConnectionsPage(QWidget):
         if c.protocol == "SSH":
             self.open_files(c)
             return
-        if c.protocol != "RDP":
+        if c.protocol != "RDP" or not c.rdp_share_folder:
             return
-        if not c.rdp_share_folder:
-            import os
-            folder = os.path.join(os.path.expanduser("~"), "RemoteScope", "Compartilhada")
-            if not ask(self.window(), "Pasta compartilhada",
-                       "Esta conexão ainda não compartilha nenhuma pasta. Compartilhar a pasta abaixo? "
-                       "No computador remoto ela aparece em Este Computador como \"Compartilhada\".",
-                       details=folder + "\n\nA sessão será reconectada para valer.", yes="Compartilhar",
-                       kind="info"):
-                return
-            os.makedirs(folder, exist_ok=True)
-            c.rdp_share_folder = folder
-            if self.store.is_saved(c):
-                self.store.update(c)
-            s.reconnect()
         from ..core import rdp
         folder = rdp.share_path(c.rdp_share_folder)
         QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
@@ -2314,7 +2312,7 @@ class ConnectionsPage(QWidget):
                             (self.t_shot, "screenshot"), (self.t_cad, "cad"), (self.t_full, "fullscreen")):
                 b.setVisible(s.supports(feat))
             self.t_res.setVisible(s.proto == "RDP")
-            self.t_files.setVisible(s.proto in ("RDP", "SSH"))
+            self.t_files.setVisible(files_useful(s))
         self.sep_sess.setVisible(False)
         self.t_home.setVisible(not home)
         self.sep_home.setVisible(not home)
@@ -2335,13 +2333,12 @@ class ConnectionsPage(QWidget):
             b.setEnabled(live and s.supports(feat))
         self.t_disc.setEnabled(bool(s and s.is_active()))
         self.t_res.setEnabled(bool(s and s.proto == "RDP" and s.state in ("connected", "error", "closed")))
-        self.t_files.setEnabled(bool(s and s.proto in ("RDP", "SSH")))
+        self.t_files.setEnabled(files_useful(s))
         if s and s.proto == "RDP" and s.conn.rdp_share_folder:
-            tip = "Abrir a pasta compartilhada com a sessão RDP" + share_space_text(s.conn.rdp_share_folder)
+            self.t_files.setToolTip("Abrir neste computador a pasta compartilhada com o Windows (lá ela aparece "
+                                    "como \"Compartilhada\")" + share_space_text(s.conn.rdp_share_folder))
         else:
-            tip = ("Transferir arquivos (SFTP)" if s and s.proto == "SSH" else
-                   "Abrir a pasta compartilhada com a sessão RDP")
-        self.t_files.setToolTip(tip)
+            self.t_files.setToolTip("Transferir arquivos (SFTP)")
         multi = len([x for x in self.sessions if x.proto != "SFTP"]) >= 2
         self.t_mosaic.setEnabled(multi or self.mosaic is not None)
         self.t_mosaic.setVisible(multi or self.mosaic is not None)

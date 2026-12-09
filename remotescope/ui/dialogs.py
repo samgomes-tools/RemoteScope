@@ -731,8 +731,8 @@ class ConnectionDialog(Dialog):
                 "Ao copiar arquivos do Windows e colar aqui, não feche a janela de origem no Windows (Explorer, "
                 "arquivo .zip, e-mail…) nem copie outra coisa até a cópia terminar: os arquivos são lidos do Windows "
                 "aos poucos, enquanto são colados, e a cópia pode falhar no meio.\n\n"
-                "Para arquivos grandes, prefira a pasta compartilhada (botão Arquivos na sessão): quem copia é o "
-                "próprio Windows.")
+                "Para arquivos grandes, prefira as pastas compartilhadas (no Windows, em Este Computador: a sua "
+                "pasta pessoal aparece como \"Home\"): quem copia é o próprio Windows.")
 
     def _pick_folder(self):
         d = QFileDialog.getExistingDirectory(self, "Pasta para compartilhar", self.folder.text() or os.path.expanduser("~"))

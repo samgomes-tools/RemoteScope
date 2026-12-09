@@ -98,7 +98,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 - **Editar arquivo do servidor:** abre no programa padrão e, cada vez que você salva, o arquivo é enviado de volta sozinho.
 - Fila de transferências com progresso, velocidade e cancelar; aviso quando o arquivo já existe no destino (substituir ou pular).
 - Uma conexão SSH pode **abrir direto nos arquivos** (Editar conexão → SSH → *Ao conectar, abrir: Arquivos*); na conexão rápida, use `sftp://usuario@servidor`. O botão **Terminal SSH** abre o terminal da mesma conexão.
-- No RDP, o botão **Arquivos** abre a pasta compartilhada com o Windows.
+- No RDP, a sua pasta pessoal já aparece no Windows como **Home** (Este Computador). O botão **Arquivos** só aparece quando a conexão tem uma pasta compartilhada escolhida (aba RDP → Pasta) e abre essa pasta neste computador.
 - **Cópia do Windows (Ctrl+C / Ctrl+V):** com o FreeRDP 3, enquanto arquivos copiados no Windows estão sendo colados no Linux, aparece à direita da barra da sessão um botão azul **ⓘ Copiando**. Ao clicar, abre o aviso para **não fechar a janela de origem no Windows** enquanto copia (os arquivos são lidos do Windows durante a colagem), com origem, destino e a lista de arquivos. Quando a cópia acaba, o botão some.
 
 ### Atualizações
@@ -369,6 +369,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.1
+- **Botão Arquivos só quando serve:** no SSH continua (transferir arquivos); no RDP só aparece se a conexão tem uma pasta compartilhada escolhida. Antes, ele aparecia em toda sessão Windows e criava uma pasta a mais, sendo que a pasta pessoal já está no Windows como "Home".
 - **Abrir arquivos .rdp com dois cliques:** em Configurações → Dados, o botão **Abrir .rdp e rdp:// com o RemoteScope** registra o app como padrão para arquivos .rdp e .remmina e links rdp://. Com o app já aberto, o arquivo vai para a janela aberta (sem abrir outra). Antes de conectar, o app mostra o servidor e o que o arquivo compartilha, para você confirmar; um arquivo de fora nunca compartilha a sua pasta pessoal.
 - **Tela cheia em todos os monitores (RDP):** opção na aba RDP da conexão; a sessão abre na janela do próprio FreeRDP ocupando todos os monitores (Ctrl+Alt+Enter sai da tela cheia).
 - **RemoteApp:** informe o programa do Windows (ex.: `||Excel` ou `C:\Sistema\erp.exe`) e só ele abre, numa janela própria, sem a área de trabalho. Arquivos .rdp de RemoteApp também abrem assim.

@@ -168,3 +168,16 @@ def test_engine_opts_changes_need_reconnect():
     assert engine_opts(a) == engine_opts(b)
     b.rdp_clipboard = False
     assert engine_opts(a) != engine_opts(b)
+
+
+def test_files_button_only_when_useful():
+    from types import SimpleNamespace as NS
+    from remotescope.core.profiles import Connection
+    from remotescope.ui.page_connections import files_useful
+    rdp = Connection(name="w", protocol="RDP", host="h")
+    assert not files_useful(NS(proto="RDP", conn=rdp))  # pasta pessoal já está no Windows como "Home"
+    rdp.rdp_share_folder = "~/Compartilhada"
+    assert files_useful(NS(proto="RDP", conn=rdp))
+    assert files_useful(NS(proto="SSH", conn=Connection(protocol="SSH", host="h")))
+    assert not files_useful(NS(proto="VNC", conn=Connection(protocol="VNC", host="h")))
+    assert not files_useful(None)

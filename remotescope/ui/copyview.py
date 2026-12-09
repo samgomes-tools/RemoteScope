@@ -107,8 +107,8 @@ class CopyDialog(Dialog):
             "<b>Não feche a janela de origem no Windows enquanto copia.</b><br>"
             "Os arquivos são lidos do Windows aos poucos, enquanto são colados aqui. Se você fechar a janela "
             "ou o programa de onde copiou (Explorer, arquivo .zip, e-mail…), ou copiar outra coisa no Windows, "
-            "a cópia pode falhar no meio.<br>Para arquivos grandes, prefira a pasta compartilhada (botão "
-            "Arquivos): quem copia é o próprio Windows.", "warn")
+            "a cópia pode falhar no meio.<br>Para arquivos grandes, prefira as pastas compartilhadas (no Windows, "
+            "em Este Computador: a sua pasta pessoal aparece como \"Home\"): quem copia é o próprio Windows.", "warn")
         self.body.addWidget(warn)
 
         self.kv = KeyVal()
