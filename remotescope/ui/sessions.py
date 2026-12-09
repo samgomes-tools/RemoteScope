@@ -1010,6 +1010,39 @@ class ProcessSession(Session):
         self._expose.setInterval(250)
         self._expose.timeout.connect(lambda: self.child and x11.expose(self.child))
         self.host.resized.connect(self._expose.start)
+        # depois de a janela mudar de tamanho, o Windows troca de resolução e às vezes não manda a imagem nova
+        # inteira (a sessão fica branca até algo mudar na tela): pede a tela de novo quando tudo assenta
+        self._refresh_t = QTimer(self)
+        self._refresh_t.setSingleShot(True)
+        self._refresh_t.timeout.connect(self._refresh_step)
+        self._refresh_left = 0
+
+    def schedule_refresh(self, first=1500):
+        """Pede ao servidor a tela inteira de novo daqui a pouco (e mais uma vez depois, por garantia)."""
+        if self.proto != "RDP":
+            return
+        self._refresh_left = 2
+        self._refresh_t.start(first)
+
+    def refresh_screen(self):
+        """Redesenha a sessão com a imagem atual do computador remoto (sem reconectar)."""
+        if not self.child or self.state != "connected":
+            return
+        had = x11.input_focus() in x11.descendants(self.child)
+        from .keyguard import KeyGuard
+        t = KeyGuard.get().track_of(self)
+        if t:  # o foco sai e volta por um instante: não é Alt+Tab
+            t.held.clear()
+            t.last_tap = None
+        x11.remap(self.child)
+        if had:
+            QTimer.singleShot(60, self.focus_remote)
+
+    def _refresh_step(self):
+        self.refresh_screen()
+        self._refresh_left -= 1
+        if self._refresh_left > 0:
+            self._refresh_t.start(2500)
 
     def _schedule_fit(self):
         """Ajuste depois que o arraste para. Quando a mudança vai para o servidor (resolução automática do RDP),
@@ -1430,8 +1463,11 @@ class RDPSession(ProcessSession):
         ls = getattr(self, "launch_size", None)
         if ls and (abs(ls[0] - w) > 8 or abs(ls[1] - h) > 8):
             self._resized = True
+        changed = getattr(self, "_expected", None) not in (None, (w, h))
         self._expected = (w, h)
         x11.fit(self.child, w, h, x, y)
+        if changed:
+            self.schedule_refresh()
         if not self.remote_fixed():
             self.resolution = f"{w}×{h}"
 

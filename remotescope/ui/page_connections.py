@@ -2502,6 +2502,10 @@ class ConnectionsPage(QWidget):
             a = m.addAction(text, lambda v=val: self.set_resolution(v))
             a.setCheckable(True)
             a.setChecked(val == cur)
+        m.addSeparator()
+        r = m.addAction(QIcon.fromTheme("view-refresh", icons.icon("refresh")), "Redesenhar a tela  (se ficou branca)",
+                        s.refresh_screen)
+        r.setToolTip("Pede ao computador remoto a imagem inteira de novo, sem reconectar")
 
     def _custom_resolution(self):
         from .dialogs import ask_custom_resolution

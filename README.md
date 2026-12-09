@@ -373,6 +373,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Teclado no VNC:** o mesmo cuidado com o Alt e a tecla Windows, e ao perder o foco todas as teclas apertadas são soltas no remoto (antes, só os modificadores), para nenhuma ficar presa.
 - **Aviso de atualização redesenhado:** cartão abaixo da barra com a versão, tamanho, data e a primeira novidade, e o botão **Atualizar agora** que já começa o download; selo "Atualizar para…" na barra de status; janela com "versão atual → nova", novidades num cartão, andamento com porcentagem, velocidade e tempo restante, e tela de "instalado" com Reiniciar.
 - **Impressoras e pasta pessoal compartilhadas por padrão** nas conexões RDP novas: as impressoras deste computador e a pasta do usuário (no Windows aparece como "Home") já vêm marcadas; dá para desmarcar na aba RDP da conexão.
+- **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
 - **Aviso da cópia do Windows abre sozinho:** ao começar a colar aqui arquivos copiados no Windows, a janela explica que fechar a janela de origem no Windows faz a cópia falhar. Dá para desligar na própria janela.
 
 ### 2.7.0

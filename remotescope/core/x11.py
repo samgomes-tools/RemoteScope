@@ -188,6 +188,18 @@ def expose(wid):
     _lib.XFlush(_dpy)
 
 
+def remap(wid):
+    """Esconde e mostra a janela de novo. No FreeRDP isso pede ao servidor a tela inteira outra vez (a janela
+    escondida suspende a imagem; ao reaparecer, o Windows manda tudo de novo): conserta a tela branca ou com
+    pedaços velhos que às vezes fica depois de o Windows trocar de resolução."""
+    if not _load() or not wid:
+        return
+    _lib.XUnmapWindow.argtypes = _lib.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    _lib.XUnmapWindow(_dpy, wid)
+    _lib.XMapWindow(_dpy, wid)
+    _lib.XFlush(_dpy)
+
+
 # ------------------------------------------------------------------ eventos de teclado da janela embutida
 # Uma segunda conexão com o X, só para *escutar* teclas e foco da janela do FreeRDP (vários programas podem
 # escutar as teclas de uma mesma janela; o FreeRDP continua recebendo tudo normalmente).
