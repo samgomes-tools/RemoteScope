@@ -1,4 +1,5 @@
 """Monta a linha de comando do FreeRDP (o mesmo motor que o Remmina usa) e traduz os erros."""
+import os
 import re
 
 QUALITY = {"auto": "auto", "lan": "lan", "broadband": "broadband", "modem": "modem"}
@@ -157,6 +158,9 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
     share = share_path(conn.rdp_share_folder)
     if share:
         a.append(f"/drive:Compartilhada,{share}")
+    home = os.path.expanduser("~")
+    if getattr(conn, "rdp_home", False) and os.path.isdir(home) and os.path.realpath(home) != share:
+        a.append(f"/drive:Home,{home}")
     if conn.rdp_printers and has("printer"):
         # impressoras deste computador aparecem no Windows remoto (pelo CUPS)
         drv = conn.rdp_printer_driver.strip()
@@ -188,6 +192,10 @@ def build(conn, fr, password="", size=None, parent=None, settings=None, scale=No
         a += [x for x in ("-grab-mouse", "-toggle-fullscreen") if has(x[1:])]
         if not grab_keyboard and has("grab-keyboard"):
             a.append("-grab-keyboard")
+    if "defer-alt" in opts:
+        # FreeRDP 3.33+: o Alt só vai ao Windows quando outra tecla vem junto. Sair com Alt+Tab não ativa mais
+        # o menu do programa remoto. (Só quando a ajuda lista a opção: versões antigas recusariam.)
+        a.append("+defer-alt")
     if watch_display and has("log-filters"):
         # só para o app saber se o servidor aceita resolução dinâmica (o canal DisplayControl abriu)
         a.append("/log-filters:com.freerdp.channels.disp.client:DEBUG,com.freerdp.channels.drdynvc.client:DEBUG")

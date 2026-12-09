@@ -2432,6 +2432,12 @@ class ConnectionsPage(QWidget):
         if copying:
             self.copy_pill.set_transfer(t)
             self.copy_pill.show()
+            # cópia nova: abre o aviso sozinho, para ninguém fechar a origem no Windows sem saber
+            key = (t.started, t.session)
+            if key != getattr(self, "_copy_warned", None):
+                self._copy_warned = key
+                if self.settings.get("copy_warn_auto", True):
+                    self.show_copy_details()
             if self._copy_dlg is not None and self._copy_dlg.isVisible():
                 self._copy_dlg.update_transfer(t)
         else:
@@ -2445,9 +2451,18 @@ class ConnectionsPage(QWidget):
             return
         if self._copy_dlg is None or not self._copy_dlg.isVisible():
             self._copy_dlg = CopyDialog(self.window(), t)
+            self._copy_dlg.auto.setChecked(bool(self.settings.get("copy_warn_auto", True)))
+            self._copy_dlg.auto.toggled.connect(self._copy_auto_toggled)
             self._copy_dlg.show()
         self._copy_dlg.raise_()
         self._copy_dlg.activateWindow()
+
+    def _copy_auto_toggled(self, on):
+        self.settings["copy_warn_auto"] = bool(on)
+        try:
+            self.settings.save()
+        except OSError:
+            pass
 
     def close_all(self):
         for s in list(self.sessions):

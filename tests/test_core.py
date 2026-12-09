@@ -603,3 +603,18 @@ def test_self_update_download_and_install(tmp_path):
     with pytest.raises(update.Cancelled):
         update.download(info, str(target), cancel=lambda: True)
     assert not os.path.exists(str(target) + ".download") and target.read_bytes() == new
+
+
+def test_rdp_new_connection_shares_home_and_printers(tmp_path, monkeypatch):
+    from remotescope.core import rdp
+    from remotescope.core.profiles import Connection
+    monkeypatch.setenv("HOME", str(tmp_path))
+    c = Connection(name="x", protocol="RDP", host="h")
+    assert c.rdp_printers and c.rdp_home
+    argv, stdin = rdp.build(c, {"path": "xfreerdp3", "major": 3, "opts": []}, "p")
+    lines = (stdin or "").splitlines() + argv
+    assert f"/drive:Home,{tmp_path}" in lines and "/printer" in lines
+    c.rdp_home = c.rdp_printers = False
+    argv, stdin = rdp.build(c, {"path": "xfreerdp3", "major": 3, "opts": []}, "p")
+    lines = (stdin or "").splitlines() + argv
+    assert not any("Home" in x or x.startswith("/printer") for x in lines)

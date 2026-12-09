@@ -205,6 +205,22 @@ QListWidget#SettingsCats::item:selected {{ background: transparent; border: none
 /* aviso flutuante (notificação passiva do Kirigami: sempre no esquema complementar, escuro) */
 QWidget#Toast {{ background: {"#3b4045" if T.DARK else "#31363b"}; border: 1px solid {T.alpha("#fcfcfc", 0.10)};
     border-radius: 8px; }}
+/* atualização: aviso, selo na barra de status e janela */
+QWidget#UpdateBanner {{ background: {T.alpha(T.ACCENT, 0.13)}; border: 1px solid {T.alpha(T.ACCENT, 0.45)};
+    border-radius: 8px; margin: 6px 8px 2px 8px; }}
+QWidget#UpdateBanner QLabel {{ background: transparent; border: none; }}
+QLabel#UpdTitle {{ font-weight: 600; color: {T.TITLE}; }}
+QLabel#UpdBig {{ font-size: 14pt; font-weight: 600; color: {T.TITLE}; }}
+QLabel#UpdPct {{ font-weight: 600; color: {T.ACCENT}; }}
+QLabel#SectionCap {{ font-weight: 600; color: {T.MUTED}; }}
+QLabel#VerOld {{ color: {T.MUTED}; padding: 1px 8px; border-radius: 9px; background: {T.alpha(T.TEXT, 0.08)}; }}
+QLabel#VerNew {{ color: #ffffff; font-weight: 600; padding: 1px 8px; border-radius: 9px; background: {T.ACCENT}; }}
+QTextBrowser#Notes {{ background: {T.PANEL}; border: 1px solid {T.BORDER}; border-radius: 8px; padding: 6px 8px; }}
+QProgressBar#UpdBar {{ background: {T.alpha(T.TEXT, 0.10)}; border: none; border-radius: 3px; }}
+QProgressBar#UpdBar::chunk {{ background: {T.ACCENT}; border-radius: 3px; }}
+QToolButton#UpdPill {{ background: {T.ACCENT}; color: #ffffff; border: none; border-radius: 9px;
+    padding: 1px 9px 1px 6px; font-weight: 600; margin: 1px 2px; }}
+QToolButton#UpdPill:hover {{ background: {T.mix(T.ACCENT, "#ffffff", 0.15)}; }}
 QLabel#ToastText {{ color: #fcfcfc; background: transparent; }}
 QLabel#PlaceholderTitle {{ color: {T.MUTED}; font-size: 13pt; font-weight: 600; background: transparent; }}
 QWidget#SettingsPage {{ background: {T.BG}; }}

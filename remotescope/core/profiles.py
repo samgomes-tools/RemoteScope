@@ -47,7 +47,8 @@ class Connection:
     rdp_microphone: bool = False
     rdp_clipboard: bool = True
     rdp_share_folder: str = ""
-    rdp_printers: bool = False
+    rdp_home: bool = True          # compartilhar a pasta do usuário deste computador (aparece como "Home" no Windows)
+    rdp_printers: bool = True
     rdp_printer: str = ""          # "" = todas as impressoras deste PC; "@default" = só a padrão; ou o nome de uma
     rdp_printer_driver: str = ""   # driver no Windows ("" = o padrão do FreeRDP)
     rdp_gateway: str = ""

@@ -186,3 +186,111 @@ def expose(wid):
                                 ctypes.c_uint, ctypes.c_int]
     _lib.XClearArea(_dpy, wid, 0, 0, 0, 0, 1)
     _lib.XFlush(_dpy)
+
+
+# ------------------------------------------------------------------ eventos de teclado da janela embutida
+# Uma segunda conexão com o X, só para *escutar* teclas e foco da janela do FreeRDP (vários programas podem
+# escutar as teclas de uma mesma janela; o FreeRDP continua recebendo tudo normalmente).
+KeyPress, KeyRelease, FocusIn, FocusOut = 2, 3, 9, 10
+NotifyNormal, NotifyGrab, NotifyUngrab, NotifyWhileGrabbed = 0, 1, 2, 3
+NotifyInferior, NotifyPointer = 2, 5
+_KEY_MASK = (1 << 0) | (1 << 1) | (1 << 21)  # KeyPress, KeyRelease, FocusChange
+
+
+class _XKeyEvent(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("root", ctypes.c_ulong),
+                ("subwindow", ctypes.c_ulong), ("time", ctypes.c_ulong), ("x", ctypes.c_int), ("y", ctypes.c_int),
+                ("x_root", ctypes.c_int), ("y_root", ctypes.c_int), ("state", ctypes.c_uint),
+                ("keycode", ctypes.c_uint), ("same_screen", ctypes.c_int)]
+
+
+class _XFocusEvent(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("mode", ctypes.c_int),
+                ("detail", ctypes.c_int)]
+
+
+class _XEvent(ctypes.Union):
+    _fields_ = [("type", ctypes.c_int), ("xkey", _XKeyEvent), ("xfocus", _XFocusEvent),
+                ("pad", ctypes.c_long * 24)]
+
+
+class KeyWatch:
+    """Escuta teclas e foco de janelas (sem roubar nada). fileno() serve para um QSocketNotifier; events()
+    devolve [(tipo, janela, keysym, modo, detalhe, sintético)]."""
+
+    def __init__(self):
+        self.dpy = None
+        if not _load():
+            return
+        disp = os.environ.get("DISPLAY")
+        self.dpy = _lib.XOpenDisplay(disp.encode() if disp else None) or None
+        if self.dpy is None:
+            return
+        _lib.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
+        _lib.XPending.argtypes = [ctypes.c_void_p]
+        _lib.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.POINTER(_XEvent)]
+        _lib.XConnectionNumber.argtypes = [ctypes.c_void_p]
+        _lib.XLookupKeysym.argtypes = [ctypes.POINTER(_XKeyEvent), ctypes.c_int]
+        _lib.XLookupKeysym.restype = ctypes.c_ulong
+
+    def ok(self):
+        return self.dpy is not None
+
+    def fileno(self):
+        return _lib.XConnectionNumber(self.dpy)
+
+    def watch(self, wid, on=True):
+        if self.dpy:
+            _lib.XSelectInput(self.dpy, wid, _KEY_MASK if on else 0)
+            _lib.XFlush(self.dpy)
+
+    def events(self):
+        out = []
+        if not self.dpy:
+            return out
+        ev = _XEvent()
+        while _lib.XPending(self.dpy):
+            _lib.XNextEvent(self.dpy, ctypes.byref(ev))
+            t = ev.type
+            if t in (KeyPress, KeyRelease):
+                k = ev.xkey
+                out.append((t, k.window, _lib.XLookupKeysym(ctypes.byref(k), 0), 0, 0, bool(k.send_event)))
+            elif t in (FocusIn, FocusOut):
+                f = ev.xfocus
+                out.append((t, f.window, 0, f.mode, f.detail, bool(f.send_event)))
+        return out
+
+    def close(self):
+        if self.dpy and _lib:
+            _lib.XCloseDisplay.argtypes = [ctypes.c_void_p]
+            _lib.XCloseDisplay(self.dpy)
+            self.dpy = None
+
+
+def send_key(wid, keysym, press=True, release=True):
+    """Entrega um toque de tecla direto na janela (XSendEvent), sem depender do foco do teclado."""
+    if not _load():
+        return False
+    _lib.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long,
+                                ctypes.POINTER(_XEvent)]
+    _lib.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    _lib.XKeysymToKeycode.restype = ctypes.c_ubyte
+    _lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    _lib.XDefaultRootWindow.restype = ctypes.c_ulong
+    kc = _lib.XKeysymToKeycode(_dpy, keysym)
+    if not kc:
+        return False
+    for t, mask, on in ((KeyPress, 1 << 0, press), (KeyRelease, 1 << 1, release)):
+        if not on:
+            continue
+        ev = _XEvent()
+        k = ev.xkey
+        k.type, k.send_event, k.display, k.window = t, 1, _dpy, wid
+        k.root, k.subwindow, k.time = _lib.XDefaultRootWindow(_dpy), 0, 0
+        k.x = k.y = k.x_root = k.y_root = 1
+        k.state, k.keycode, k.same_screen = 0, kc, 1
+        _lib.XSendEvent(_dpy, wid, 1, mask, ctypes.byref(ev))
+    _lib.XFlush(_dpy)
+    return True

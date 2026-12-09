@@ -557,6 +557,13 @@ class VNCView(QWidget):
         self.buttons = 0
         self.setCursor(Qt.BlankCursor)
         self._last_move = 0.0
+        self._down = []          # teclas que o remoto acha que estão apertadas (para soltar todas ao sair)
+        self._held = []          # Alt/Windows apertados "sozinhos", ainda não enviados
+        self._tap = QTimer(self)  # toque de Alt/Windows sozinho: só vai se o foco não sair logo em seguida
+        self._tap.setSingleShot(True)
+        self._tap.setInterval(250)
+        self._tap.timeout.connect(self._send_tap)
+        self._tap_keys = []
         # enquanto a janela é arrastada, escala rápido; quando para, redesenha com suavização
         self._resizing = False
         self._smooth = QTimer(self)
@@ -678,21 +685,63 @@ class VNCView(QWidget):
     def keyReleaseEvent(self, ev):
         self._key(ev, False)
 
+    # Alt esquerdo e Windows só vão ao remoto quando outra tecla vem junto (Alt+F4, Win+E). Apertados e soltos
+    # sozinhos, vão um instante depois — se o foco não sair antes. Assim o Alt+Tab e a tecla Meta do KDE (que
+    # tiram o foco do app) não ativam o menu do programa remoto nem abrem o Menu Iniciar do Windows.
+    DEFER = (0xFFE9, 0xFFEB, 0xFFEC)
+
+    def _send(self, k, down):
+        self.s.client.key(k, down)
+        if down and k not in self._down:
+            self._down.append(k)
+        elif not down and k in self._down:
+            self._down.remove(k)
+
     def _key(self, ev, down):
         if self.s.view_only or not self.s.client:
             return
         k = keys.keysym(ev)
-        if k:
-            self.s.client.key(k, down)
+        if not k:
+            return
+        if k in self.DEFER and k not in self._down:
+            if down:
+                if k not in self._held and not ev.isAutoRepeat():
+                    self._held.append(k)
+            elif k in self._held:
+                self._held.remove(k)  # toque sozinho: manda daqui a pouco, se o foco continuar aqui
+                self._tap_keys.append(k)
+                self._tap.start()
+            return
+        if down:
+            self._send_tap()
+            for h in self._held:  # virou combinação: agora o Alt/Windows vai antes da tecla
+                self._send(h, True)
+            self._held.clear()
+        self._send(k, down)
+
+    def _send_tap(self):
+        self._tap.stop()
+        ks, self._tap_keys = self._tap_keys, []
+        if self.s.client and not self.s.view_only:
+            for k in ks:
+                self.s.client.key(k, True)
+                self.s.client.key(k, False)
 
     def focusInEvent(self, ev):
         super().focusInEvent(ev)
         self.s._local_clip()
 
     def focusOutEvent(self, ev):
-        # solta os modificadores para não ficarem "presos" no remoto
+        # saiu da sessão: Alt/Windows que ainda não foram não vão mais (eram atalho do Linux, como Alt+Tab),
+        # e tudo que o remoto acha que está apertado é solto, para nenhuma tecla ficar "presa" lá
+        self._tap.stop()
+        self._tap_keys.clear()
+        self._held.clear()
         if self.s.client and not self.s.view_only:
-            for k in (0xFFE1, 0xFFE2, 0xFFE3, 0xFFE4, 0xFFE9, 0xFFEA, 0xFE03, 0xFFEB):
+            for k in list(self._down):
+                self.s.client.key(k, False)
+            self._down.clear()
+            for k in (0xFFE1, 0xFFE2, 0xFFE3, 0xFFE4, 0xFFE9, 0xFFEA, 0xFE03, 0xFFEB, 0xFFEC):
                 self.s.client.key(k, False)
         super().focusOutEvent(ev)
 
@@ -1100,6 +1149,8 @@ class ProcessSession(Session):
     def on_child_ready(self):
         self.was_connected = True
         self.set_state("connected")
+        if self.proto == "RDP":
+            self._guard(True)
         self.focus_remote()
 
     def _fit(self):
@@ -1154,13 +1205,28 @@ class ProcessSession(Session):
             QTimer.singleShot(60, lambda: self.child and x11.focus(self.child))
 
     def changeEvent(self, ev):
-        # voltou para a janela do app (Alt+Tab, clique na barra de tarefas): o teclado volta para a sessão
-        if ev.type() == ev.Type.ActivationChange and self.window().isActiveWindow() and self.isVisible() \
-                and self.state == "connected" and self.child:
-            inside = self.host.rect().contains(self.host.mapFromGlobal(QCursor.pos()))
-            if inside or self.grab:
-                self.focus_remote()
+        if ev.type() == ev.Type.ActivationChange and self.state == "connected" and self.child:
+            from .keyguard import KeyGuard
+            if not self.window().isActiveWindow():
+                # saiu do app: lembra se o teclado estava na sessão, para devolvê-lo ao voltar
+                g = KeyGuard.get()
+                self._return_kbd = g.kbd_was_in(self) if g.track_of(self) else self._focused_child
+            elif self.isVisible():
+                # voltou (Alt+Tab, clique na barra de tarefas): o teclado volta para a sessão se estava nela,
+                # se o mouse está sobre ela ou no modo Teclado — mesmo que o mouse esteja na barra de tarefas
+                inside = self.host.rect().contains(self.host.mapFromGlobal(QCursor.pos()))
+                if inside or self.grab or getattr(self, "_return_kbd", False):
+                    self.focus_remote()
         super().changeEvent(ev)
+
+    def _guard(self, on):
+        """Liga/desliga o vigia do teclado (ver keyguard.py). Só no RDP."""
+        from .keyguard import KeyGuard
+        g = KeyGuard.get()
+        if on and self.child and g.ok():
+            g.attach(self, x11.descendants(self.child), getattr(self, "defer_alt", False))
+        else:
+            g.detach(self)
 
     def _proc_error(self, err):
         if err == QProcess.FailedToStart:
@@ -1170,6 +1236,7 @@ class ProcessSession(Session):
     def _finished(self, code, status):
         if self.proc:
             self._read()
+        self._guard(False)
         self.poll.stop()
         self.hover.stop()
         self.child = None
@@ -1203,6 +1270,7 @@ class ProcessSession(Session):
         return None
 
     def hangup(self, silent=False, keep_tunnel=False):
+        self._guard(False)
         self._rc_timer.stop()
         if not keep_tunnel:
             self.close_tunnel()
@@ -1280,6 +1348,7 @@ class RDPSession(ProcessSession):
                                 grab_keyboard=self.grab,
                                 system_layout=deps.system_keyboard(),
                                 watch_display=auto and embed and self.server_fixed() is None)
+        self.defer_alt = "+defer-alt" in (stdin or "") or "+defer-alt" in argv
         return argv, stdin, embed
 
     DISP_RE = re.compile(r"DisplayControlCapsPdu|ChannelName=Microsoft::Windows::RDS::DisplayControl|"

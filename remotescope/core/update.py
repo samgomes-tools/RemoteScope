@@ -73,6 +73,7 @@ def latest(timeout=8):
         "size": int(asset.get("size") or 0),
         "sha256": digest[7:].lower() if digest.lower().startswith("sha256:") else "",
         "notes": (data.get("body") or "").strip(),
+        "published": str(data.get("published_at") or "")[:10],  # AAAA-MM-DD
     }
 
 
@@ -171,3 +172,17 @@ def _remove(path):
         os.remove(path)
     except OSError:
         pass
+
+
+def highlights(notes, n=3):
+    """Os primeiros itens de lista das notas da versão (markdown), sem a marcação, para um resumo curto."""
+    out = []
+    for line in (notes or "").splitlines():
+        m = re.match(r"\s*[-*+]\s+(.+)", line)
+        if m:
+            t = re.sub(r"[*_`]|\[([^\]]*)\]\([^)]*\)", lambda x: x.group(1) or "", m.group(1)).strip()
+            if t:
+                out.append(t)
+        if len(out) >= n:
+            break
+    return out

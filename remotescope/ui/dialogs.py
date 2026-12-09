@@ -384,6 +384,10 @@ class ConnectionDialog(Dialog):
         self.printers.toggled.connect(self.pdriver.setEnabled)
         if not pnames:
             self.printers.setToolTip("Nenhuma impressora encontrada no CUPS deste computador.")
+        self.home = QCheckBox("Compartilhar a minha pasta pessoal (no Windows aparece como \"Home\")")
+        self.home.setChecked(c.rdp_home)
+        self.home.setToolTip(f"Mostra a pasta {os.path.expanduser('~')} deste computador em Este Computador, "
+                             "no Windows remoto.")
         self.folder = _field(QLineEdit(c.rdp_share_folder), "folder")
         self.folder.setPlaceholderText("nenhuma")
         bf = btn("Escolher…", None, self._pick_folder)
@@ -412,6 +416,7 @@ class ConnectionDialog(Dialog):
         f.addRow("", self.mic)
         _section(f, "Compartilhar com o Windows")
         f.addRow("", self.clip)
+        f.addRow("", self.home)
         f.addRow("Pasta", hf)
         f.addRow("", self.printers)
         f.addRow("Impressora", self.printer)
@@ -766,6 +771,7 @@ class ConnectionDialog(Dialog):
         c.rdp_printer_driver = "" if drv.startswith("Automático") else (self.pdriver.currentData()
                                                                         if self.pdriver.currentText() == self.pdriver.itemText(self.pdriver.currentIndex()) and self.pdriver.currentData() is not None else drv)
         c.rdp_share_folder = self.folder.text().strip()
+        c.rdp_home = self.home.isChecked()
         c.rdp_gateway = self.gw.text().strip()
         c.rdp_quality = self.net.currentData()
         c.rdp_perf = self.perf.currentData()

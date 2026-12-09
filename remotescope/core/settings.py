@@ -24,7 +24,8 @@ DEFAULTS = {
     "monitor_enabled": True,
     "monitor_interval": 20,        # segundos entre verificações de status
     "thumbnails": True,
-    "animations": True,            # animações da interface (também seguem a velocidade escolhida no Plasma)
+    "animations": True,
+    "copy_warn_auto": True,        # abrir sozinho o aviso de "não feche a origem" quando começa uma cópia do Windows            # animações da interface (também seguem a velocidade escolhida no Plasma)
     "auto_reconnect": True,
     "check_updates": True,         # procurar versão nova no GitHub ao abrir (no máximo uma vez por dia)
     "update_last_check": 0.0,      # quando foi a última verificação automática (epoch)

@@ -50,6 +50,11 @@ class MainWindow(QMainWindow):
         # a barra de ferramentas fica acima do aviso, como no Dolphin
         rl.addWidget(self.p_conn.toolbar_w)
         rl.addWidget(self.banner)
+        from .updater import UpdateBanner, UpdatePill
+        self.upd_banner = UpdateBanner()
+        self.upd_banner.details.connect(lambda: self.show_update())
+        self.upd_banner.update_now.connect(lambda: self.show_update(start=True))
+        rl.addWidget(self.upd_banner)
         self.p_diag = DiagPage(self.env, self.settings)
         self.p_set = SettingsPage(self.settings)
         self.p_conn.home.add_page("diag", self.p_diag)
@@ -77,10 +82,10 @@ class MainWindow(QMainWindow):
         sb.addPermanentWidget(self.engines)
         self.ver = QLabel(f"RemoteScope {VERSION}")
         self.ver.setObjectName("Muted")
-        self.ver.setTextFormat(Qt.RichText)
-        self.ver.linkActivated.connect(
-            lambda url: self.show_update() if getattr(self, "_update_info", None) else self.open_url(url))
         sb.addPermanentWidget(self.ver)
+        self.upd_pill = UpdatePill()
+        self.upd_pill.clicked.connect(lambda: self.show_update())
+        sb.addPermanentWidget(self.upd_pill)
         self.setStatusBar(sb)
         self._flash = None
         self._update_info = None
@@ -395,12 +400,11 @@ class MainWindow(QMainWindow):
             return
         if newer:
             self._update_info = info
-            self.ver.setText(f"RemoteScope {VERSION} &nbsp;<a href='{html.escape(info['url'])}' "
-                             f"style='color:{theme.ACCENT}'>nova versão {html.escape(info['version'])}</a>")
-            self.ver.setToolTip("Clique para atualizar")
-            self.show_banner(f"O RemoteScope {html.escape(info['version'])} está disponível "
-                             f"(você usa a {VERSION}).", "Atualizar…", lambda: self.show_update(info))
-            if manual:
+            self.upd_pill.set_info(info)
+            self.upd_banner.set_info(info, not update.self_update_problem(info, update.appimage_path()))
+            if not manual:
+                self.upd_banner.show()
+            else:
                 self.show_update(info)
         elif manual:
             if info is None:
@@ -409,11 +413,12 @@ class MainWindow(QMainWindow):
                 message(self, "Verificar atualizações",
                         f"Você já está usando a versão mais nova ({VERSION}).", "info")
 
-    def show_update(self, info=None):
+    def show_update(self, info=None, start=False):
         from .updater import UpdateDialog
         info = info or getattr(self, "_update_info", None)
         if info:
-            UpdateDialog(self, info).exec()
+            self.upd_banner.hide()
+            UpdateDialog(self, info, start=start).exec()
 
     def restart_app(self, target):
         """Fecha (desconectando as sessões, com a confirmação de sempre) e abre o AppImage novo."""

@@ -88,3 +88,72 @@ def test_conn_indicator_colors():
     assert color_for(150) == theme.WARN and color_for(30, unstable=True) == theme.WARN
     assert color_for(250) == theme.ERROR and color_for(None) == theme.ERROR
     assert [bars_for(x) for x in (10, 80, 150, 400)] == [4, 3, 2, 1]
+
+
+def test_keyguard_lone_alt_and_win():
+    _app()
+    from remotescope.core import x11
+    from remotescope.ui import keyguard as kg
+    g = kg.KeyGuard.__new__(kg.KeyGuard)  # sem conexão X: só a lógica
+    t = kg.Track(object(), [1], defer_alt=False)
+    out = x11.FocusOut
+    # Alt apertado sozinho e o foco sai (Alt+Tab): vazou
+    g.feed(t, x11.KeyPress, kg.ALT_L, now=0)
+    assert g.feed(t, out, 0, now=0.1) == [kg.ALT_L]
+    # com +defer-alt o Alt apertado não chega ao Windows
+    t = kg.Track(object(), [1], defer_alt=True)
+    g.feed(t, x11.KeyPress, kg.ALT_L, now=0)
+    assert g.feed(t, out, 0, now=0.1) == []
+    # combinação (Alt+F4) não é desfeita
+    t = kg.Track(object(), [1], defer_alt=False)
+    g.feed(t, x11.KeyPress, kg.ALT_L, now=0)
+    g.feed(t, x11.KeyPress, 0xFFC1, now=0.05)
+    assert g.feed(t, out, 0, now=0.1) == []
+    # toque de Windows recém-solto (Meta do KDE no Wayland) é desfeito; um antigo, não
+    g.feed(t, x11.KeyPress, kg.SUPER_L, now=1)
+    g.feed(t, x11.KeyRelease, kg.SUPER_L, now=1.1)
+    assert g.feed(t, out, 0, now=1.2) == [kg.SUPER_L]
+    g.feed(t, x11.KeyPress, kg.SUPER_L, now=2)
+    g.feed(t, x11.KeyRelease, kg.SUPER_L, now=2.1)
+    assert g.feed(t, out, 0, now=5) == []
+    # foco que só "pisca" por causa de um grab não conta
+    g.feed(t, x11.KeyPress, kg.ALT_L, now=6)
+    assert g.feed(t, out, 0, mode=x11.NotifyUngrab, now=6.1) == []
+
+
+def test_vnc_keys_deferred_and_released():
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeyEvent, QFocusEvent
+    from remotescope.ui.sessions import VNCView
+    _app()
+    sent = []
+
+    class C:
+        def key(self, k, d):
+            sent.append((k, d))
+
+    class S:
+        view_only = False
+        client = C()
+
+        def _local_clip(self):
+            pass
+
+    v = VNCView.__new__(VNCView)
+    VNCView.__init__(v, S())
+    ev = lambda typ, key: QKeyEvent(typ, key, Qt.NoModifier)
+    P, R = QEvent.KeyPress, QEvent.KeyRelease
+    # Alt sozinho e o foco sai: nada chega ao remoto além das solturas
+    v.keyPressEvent(ev(P, Qt.Key_Alt))
+    v.focusOutEvent(QFocusEvent(QEvent.FocusOut))
+    assert (0xFFE9, True) not in sent
+    sent.clear()
+    # Alt+F4: o Alt vai antes do F4
+    v.keyPressEvent(ev(P, Qt.Key_Alt))
+    v.keyPressEvent(ev(P, Qt.Key_F4))
+    assert sent[:2] == [(0xFFE9, True), (0xFFC1, True)]
+    sent.clear()
+    # tecla comum apertada ao sair é solta
+    v.keyPressEvent(ev(P, Qt.Key_F5))
+    v.focusOutEvent(QFocusEvent(QEvent.FocusOut))
+    assert (0xFFC2, False) in sent and (0xFFE9, False) in sent
