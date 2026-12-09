@@ -668,3 +668,22 @@ def test_desktop_association(tmp_path, monkeypatch):
     assert (tmp_path / "mime" / "packages" / "remotescope.xml").exists()
     assert (tmp_path / "icons" / "hicolor" / "256x256" / "apps" / "remotescope.png").exists()
     assert ["xdg-mime", "default", "remotescope.desktop", "application/x-rdp"] in ran
+
+
+def test_store_v2_drops_auto_share(tmp_path, monkeypatch):
+    import json
+    from remotescope.core import profiles
+    monkeypatch.setenv("HOME", str(tmp_path))
+    p = tmp_path / "connections.json"
+    auto = str(tmp_path / "RemoteScope" / "Compartilhada")
+    mine = str(tmp_path / "Trabalho")
+    p.write_text(json.dumps({"version": 1, "connections": [
+        {"name": "a", "protocol": "RDP", "host": "h", "rdp_share_folder": auto},
+        {"name": "b", "protocol": "RDP", "host": "h", "rdp_share_folder": mine}], "recent": []}))
+    st = profiles.Store(str(p))
+    assert [c.rdp_share_folder for c in st.items] == ["", mine]
+    assert json.loads(p.read_text())["version"] == 2
+    # depois da migração, escolher essa pasta de propósito vale
+    st.items[0].rdp_share_folder = auto
+    st.save()
+    assert profiles.Store(str(p)).items[0].rdp_share_folder == auto

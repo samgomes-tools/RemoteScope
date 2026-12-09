@@ -159,6 +159,23 @@ def parse_address(text, protocol):
     return protocol, host, port, user
 
 
+AUTO_SHARE = os.path.join("~", "RemoteScope", "Compartilhada")
+
+
+def _drop_auto_share(conns):
+    """Versão 2: a pasta que o botão Arquivos criava sozinho (~/RemoteScope/Compartilhada) deixa de ser a pasta
+    compartilhada das conexões: a pasta pessoal já vai ao Windows como "Home". A pasta e os arquivos ficam no
+    disco. Devolve True se mudou alguma conexão."""
+    auto = os.path.realpath(os.path.expanduser(AUTO_SHARE))
+    changed = False
+    for c in conns:
+        f = (c.rdp_share_folder or "").strip()
+        if f and os.path.realpath(os.path.expanduser(f)) == auto:
+            c.rdp_share_folder = ""
+            changed = True
+    return changed
+
+
 class Store:
     """Lista de conexões salva em ~/.config/remotescope/connections.json."""
 
@@ -176,12 +193,17 @@ class Store:
             self.items = [Connection.from_dict(d) for d in data.get("connections", [])]
             self.recent = [Connection.from_dict(d) for d in data.get("recent", [])][:20]
         except (OSError, ValueError):
-            pass
+            return
+        if int(data.get("version", 1) or 1) < 2 and _drop_auto_share(self.items + self.recent):
+            try:
+                self.save()
+            except OSError:
+                pass
 
     def save(self):
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"version": 1, "connections": [c.to_dict() for c in self.items],
+            json.dump({"version": 2, "connections": [c.to_dict() for c in self.items],
                        "recent": [c.to_dict() for c in self.recent]}, f, indent=2, ensure_ascii=False)
         os.chmod(tmp, 0o600)
         os.replace(tmp, self.path)

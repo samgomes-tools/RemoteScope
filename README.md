@@ -369,7 +369,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.1
-- **Botão Arquivos só quando serve:** no SSH continua (transferir arquivos); no RDP só aparece se a conexão tem uma pasta compartilhada escolhida. Antes, ele aparecia em toda sessão Windows e criava uma pasta a mais, sendo que a pasta pessoal já está no Windows como "Home".
+- **Botão Arquivos só quando serve:** no SSH continua (transferir arquivos); no RDP só aparece se a conexão tem uma pasta compartilhada escolhida. Antes, ele aparecia em toda sessão Windows e criava uma pasta a mais, sendo que a pasta pessoal já está no Windows como "Home". As conexões que tinham a pasta criada automaticamente pelo botão antigo (`~/RemoteScope/Compartilhada`) deixam de compartilhá-la (a pasta e os arquivos continuam no disco).
 - **Abrir arquivos .rdp com dois cliques:** em Configurações → Dados, o botão **Abrir .rdp e rdp:// com o RemoteScope** registra o app como padrão para arquivos .rdp e .remmina e links rdp://. Com o app já aberto, o arquivo vai para a janela aberta (sem abrir outra). Antes de conectar, o app mostra o servidor e o que o arquivo compartilha, para você confirmar; um arquivo de fora nunca compartilha a sua pasta pessoal.
 - **Tela cheia em todos os monitores (RDP):** opção na aba RDP da conexão; a sessão abre na janela do próprio FreeRDP ocupando todos os monitores (Ctrl+Alt+Enter sai da tela cheia).
 - **RemoteApp:** informe o programa do Windows (ex.: `||Excel` ou `C:\Sistema\erp.exe`) e só ele abre, numa janela própria, sem a área de trabalho. Arquivos .rdp de RemoteApp também abrem assim.
