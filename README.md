@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.0-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.1-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -201,11 +201,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.8.0-x86_64.AppImage
+chmod +x RemoteScope-2.8.1-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.0-x86_64.AppImage
+./RemoteScope-2.8.1-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -368,14 +368,16 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ## Histórico de versões
 
+### 2.8.1
+- **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
+- **Aviso ao ligar a área de transferência (RDP):** ao marcar "Compartilhar a área de transferência" na conexão, uma janela explica que, ao colar aqui arquivos copiados no Windows, fechar a janela de origem no Windows faz a cópia falhar. A janela não abre mais sozinha a cada cópia (o botão "Copiando" na barra da sessão continua mostrando os detalhes).
+- **Alterações valem na sessão aberta:** ao salvar mudanças numa conexão que está conectada (área de transferência, impressoras, pastas, som…), o app oferece reconectar para aplicar. Antes, desmarcar a área de transferência com a sessão aberta não tinha efeito até a próxima conexão.
+
 ### 2.8.0
 - **Teclado ao sair e voltar para o app (RDP):** o Alt+Tab e a tecla Meta do KDE não mexem mais no Windows remoto. Antes, o Windows recebia um "Alt sozinho" e ativava o menu do programa (as letras digitadas na volta viravam atalhos), ou abria o Menu Iniciar. Com o FreeRDP 3.33 ou mais novo, o Alt só vai ao Windows junto de outra tecla; nos mais antigos, o app desfaz o toque que escapou. Ao voltar para o app, o teclado volta para a sessão se estava nela.
 - **Teclado no VNC:** o mesmo cuidado com o Alt e a tecla Windows, e ao perder o foco todas as teclas apertadas são soltas no remoto (antes, só os modificadores), para nenhuma ficar presa.
 - **Aviso de atualização redesenhado:** cartão abaixo da barra com a versão, tamanho, data e a primeira novidade, e o botão **Atualizar agora** que já começa o download; selo "Atualizar para…" na barra de status; janela com "versão atual → nova", novidades num cartão, andamento com porcentagem, velocidade e tempo restante, e tela de "instalado" com Reiniciar.
 - **Impressoras e pasta pessoal compartilhadas por padrão** nas conexões RDP novas: as impressoras deste computador e a pasta do usuário (no Windows aparece como "Home") já vêm marcadas; dá para desmarcar na aba RDP da conexão.
-- **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
-- **Aviso ao ligar a área de transferência (RDP):** ao marcar "Compartilhar a área de transferência" na conexão, uma janela explica que, ao colar aqui arquivos copiados no Windows, fechar a janela de origem no Windows faz a cópia falhar.
-- **Alterações valem na sessão aberta:** ao salvar mudanças numa conexão que está conectada (área de transferência, impressoras, pastas, som…), o app oferece reconectar para aplicar. Antes, desmarcar a área de transferência com a sessão aberta não tinha efeito até a próxima conexão.
 
 ### 2.7.0
 - **Visual modernizado, no jeito do Plasma 6** (continua seguindo o tema do KDE, claro ou escuro): cantos arredondados, destaques suaves na seleção, lista mais arejada e sem listras, painel da direita com os detalhes num cartão e botões quadrados de ícone e texto (Excluir separado, no rodapé), abas das sessões arredondadas.
