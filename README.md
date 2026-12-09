@@ -369,6 +369,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.1
+- **Sem o botão Excluir no painel da direita:** excluir uma conexão fica no menu do botão direito e na tecla Delete.
 - **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
 - **Aviso ao ligar a área de transferência (RDP):** ao marcar "Compartilhar a área de transferência" na conexão, uma janela explica que, ao colar aqui arquivos copiados no Windows, fechar a janela de origem no Windows faz a cópia falhar. A janela não abre mais sozinha a cada cópia (o botão "Copiando" na barra da sessão continua mostrando os detalhes).
 - **Alterações valem na sessão aberta:** ao salvar mudanças numa conexão que está conectada (área de transferência, impressoras, pastas, som…), o app oferece reconectar para aplicar. Antes, desmarcar a área de transferência com a sessão aberta não tinha efeito até a próxima conexão.

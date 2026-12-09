@@ -85,7 +85,6 @@ QPushButton#Connect {{ background: {T.ACCENT}; color: {T.SEL_TEXT}; border: 1px 
     font-weight: 600; min-height: 32px; }}
 QPushButton#Connect:hover {{ background: {T.mix(T.ACCENT, '#ffffff', 0.12)}; }}
 QToolButton#SideAct {{ text-align: left; padding: 4px 8px; }}
-QToolButton#SideActDanger {{ text-align: left; padding: 4px 8px; color: {T.ERROR}; }}
 
 /* status da barra inferior */
 QToolButton#Pill {{ border: none; border-radius: 9px; padding: 1px 8px; font-weight: 600; }}
@@ -184,7 +183,6 @@ QFrame#SideCard {{ background: {card}; border: 1px solid {soft}; border-radius: 
 QFrame#SideCard QLabel {{ background: transparent; }}
 QToolButton#SideAct {{ border-radius: 8px; background: {card}; border: 1px solid {soft}; padding: 4px; }}
 QToolButton#SideAct:hover {{ background: {hover}; }}
-QToolButton#SideActDanger {{ border-radius: 6px; padding: 4px 10px; }}
 QWidget#Toolbar QToolButton#TDisc:enabled {{ color: {T.ERROR}; }}
 QWidget#Toolbar QToolButton#TDisc:hover {{ background: {T.alpha(T.ERROR, 0.16)}; }}
 

@@ -184,23 +184,18 @@ class SidePanel(QWidget):
             self.grid.setColumnStretch(col, 1)
         grid = self.grid
 
-        def act(text, ico, slot, tip=None, danger=False):
+        def act(text, ico, slot, tip=None):
             from PySide6.QtWidgets import QSizePolicy
             b = tool(text, slot, tip, ico=ico)
             # já nasce dentro do painel: sem dono, o botão aparecia por um instante como janelinha solta ao abrir
             b.setParent(inner)
             b.hide()
-            if danger:
-                b.setObjectName("SideActDanger")
-                b.setIconSize(QSize(16, 16))
-                b.setFixedHeight(30)
-                b.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-            else:  # botão quadrado: ícone em cima, texto embaixo
-                b.setObjectName("SideAct")
-                b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-                b.setIconSize(QSize(18, 18))
-                b.setFixedHeight(52)
-                b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            # botão quadrado: ícone em cima, texto embaixo
+            b.setObjectName("SideAct")
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setIconSize(QSize(18, 18))
+            b.setFixedHeight(52)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             return b
         self.b_edit = act("Editar", "edit", page.edit_selected)
         self.b_dup = act("Duplicar", "copy", page.duplicate_selected)
@@ -208,8 +203,8 @@ class SidePanel(QWidget):
         self.b_wake = act("Ligar", "power", page.wake_selected, "Ligar o computador pela rede (Wake-on-LAN)")
         self.b_files = act("Arquivos", "folder", page.files_selected, "Transferir arquivos (SFTP)")
         self.b_save = act("Salvar", "plus", page.save_recent, "Salvar na lista")
-        self.b_del = act("Excluir", "delete", page.delete_selected, None, True)
-        self.actions = (self.b_edit, self.b_dup, self.b_fav, self.b_wake, self.b_files, self.b_save, self.b_del)
+        # excluir fica no menu do botão direito e na tecla Delete
+        self.actions = (self.b_edit, self.b_dup, self.b_fav, self.b_wake, self.b_files, self.b_save)
         lay.addLayout(grid)
         lay.addSpacing(6)
         # detalhes e notas dentro de um cartão
@@ -229,10 +224,6 @@ class SidePanel(QWidget):
         cl.addWidget(self.notes)
         lay.addWidget(self.card)
         lay.addStretch(1)
-        del_row = QHBoxLayout()
-        del_row.addStretch(1)
-        del_row.addWidget(self.b_del)
-        lay.addLayout(del_row)
         self.empty = QWidget()
         el = QVBoxLayout(self.empty)
         el.setContentsMargins(10, 0, 10, 0)
@@ -286,12 +277,12 @@ class SidePanel(QWidget):
             from .motion import crossfade
             crossfade(self, 150)
             self._shown_id = cid
-        widgets = (self.thumb, self.title, self.sub, self.b_connect, self.b_del, self.card, self.kv, self.notes,
+        widgets = (self.thumb, self.title, self.sub, self.b_connect, self.card, self.kv, self.notes,
                    self.status)
         for w in widgets:
             w.setVisible(c is not None)
         for w in (self.b_edit, self.b_dup, self.b_fav):
-            w.setVisible(c is not None and saved)  # conexão rápida: só salvar ou excluir
+            w.setVisible(c is not None and saved)  # conexão rápida: só salvar
         self.b_wake.setVisible(bool(c and c.wol_mac and saved))
         self.b_files.setVisible(bool(c and c.protocol == "SSH"))
         if c and c.protocol == "SSH":
@@ -340,10 +331,10 @@ class SidePanel(QWidget):
 
 
     def _relayout(self):
-        """Botões visíveis em linhas de três, do mesmo tamanho (Excluir fica à parte, no rodapé)."""
+        """Botões visíveis em linhas de três, do mesmo tamanho."""
         while self.grid.count():
             self.grid.takeAt(0)
-        vis = [b for b in self.actions if not b.isHidden() and b is not self.b_del]
+        vis = [b for b in self.actions if not b.isHidden()]
         for i, b in enumerate(vis):
             self.grid.addWidget(b, i // 3, i % 3)
 
