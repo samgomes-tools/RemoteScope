@@ -65,6 +65,16 @@ class SessionTabs(QTabWidget):
         self.setTabBar(SessionTabBar(self))
 
 
+def engine_opts(c):
+    """O que o programa da sessão (FreeRDP, VNC, SSH) recebe ao conectar: mudou, só vale depois de reconectar.
+    Nome, grupo, favorita e anotações ficam de fora."""
+    d = c.to_dict()
+    for k in ("name", "group", "favorite", "notes", "last_used", "use_count", "created", "id", "rdp_server_size",
+              "scale", "monitor", "wol_mac", "wol_broadcast", "wol_port", "wol_auto", "ssh_open"):
+        d.pop(k, None)
+    return d
+
+
 def share_space_text(folder):
     """" — 120 GB livres de 500 GB" para a pasta compartilhada (o mesmo que o Windows remoto recebe)."""
     from ..core import rdp
@@ -1832,9 +1842,17 @@ class ConnectionsPage(QWidget):
             nc, pw, save = d.result_values()
             self.store.update(nc)
             self._store_password(nc, pw, save)
+            stale = []
             for s in self.sessions:
                 if s.conn.id == nc.id:
+                    if s.is_active() and engine_opts(s.conn) != engine_opts(nc):
+                        stale.append(s)
                     s.conn = nc
+            if stale and ask(self.window(), "Aplicar as alterações",
+                             "A sessão aberta continua com as opções antigas (área de transferência, impressoras, "
+                             "pastas, som…) até reconectar. Reconectar agora?", "Reconectar", "Depois", kind="info"):
+                for s in stale:
+                    s._start_engine()
             self.home.fill_groups()
             self.home.refill(nc.id)
 
@@ -2432,12 +2450,6 @@ class ConnectionsPage(QWidget):
         if copying:
             self.copy_pill.set_transfer(t)
             self.copy_pill.show()
-            # cópia nova: abre o aviso sozinho, para ninguém fechar a origem no Windows sem saber
-            key = (t.started, t.session)
-            if key != getattr(self, "_copy_warned", None):
-                self._copy_warned = key
-                if self.settings.get("copy_warn_auto", True):
-                    self.show_copy_details()
             if self._copy_dlg is not None and self._copy_dlg.isVisible():
                 self._copy_dlg.update_transfer(t)
         else:
@@ -2451,18 +2463,9 @@ class ConnectionsPage(QWidget):
             return
         if self._copy_dlg is None or not self._copy_dlg.isVisible():
             self._copy_dlg = CopyDialog(self.window(), t)
-            self._copy_dlg.auto.setChecked(bool(self.settings.get("copy_warn_auto", True)))
-            self._copy_dlg.auto.toggled.connect(self._copy_auto_toggled)
             self._copy_dlg.show()
         self._copy_dlg.raise_()
         self._copy_dlg.activateWindow()
-
-    def _copy_auto_toggled(self, on):
-        self.settings["copy_warn_auto"] = bool(on)
-        try:
-            self.settings.save()
-        except OSError:
-            pass
 
     def close_all(self):
         for s in list(self.sessions):

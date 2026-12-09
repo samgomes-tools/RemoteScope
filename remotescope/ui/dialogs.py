@@ -351,6 +351,7 @@ class ConnectionDialog(Dialog):
         self.mic.setChecked(c.rdp_microphone)
         self.clip = QCheckBox("Compartilhar a área de transferência (copiar e colar)")
         self.clip.setChecked(c.rdp_clipboard)
+        self.clip.clicked.connect(self._clip_clicked)
         self.printers = QCheckBox("Usar as impressoras deste computador no Windows remoto")
         self.printers.setChecked(c.rdp_printers)
         from ..core import deps as _dp
@@ -686,6 +687,20 @@ class ConnectionDialog(Dialog):
                 self.port.setValue(port)
             if user and not self.user.text():
                 self.user.setText(user)
+
+    def _clip_clicked(self, on):
+        """Ao ligar a área de transferência: avisa do cuidado ao copiar arquivos do Windows."""
+        if not on:
+            return
+        from .kit import message
+        message(self, "Área de transferência compartilhada",
+                "Com esta opção, dá para copiar e colar texto e arquivos entre este computador e o Windows remoto.",
+                "warn",
+                "Ao copiar arquivos do Windows e colar aqui, não feche a janela de origem no Windows (Explorer, "
+                "arquivo .zip, e-mail…) nem copie outra coisa até a cópia terminar: os arquivos são lidos do Windows "
+                "aos poucos, enquanto são colados, e a cópia pode falhar no meio.\n\n"
+                "Para arquivos grandes, prefira a pasta compartilhada (botão Arquivos na sessão): quem copia é o "
+                "próprio Windows.")
 
     def _pick_folder(self):
         d = QFileDialog.getExistingDirectory(self, "Pasta para compartilhar", self.folder.text() or os.path.expanduser("~"))

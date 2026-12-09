@@ -122,11 +122,7 @@ class CopyDialog(Dialog):
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.setMinimumHeight(140)
         self.body.addWidget(self.tree)
-        from PySide6.QtWidgets import QCheckBox
-        self.auto = QCheckBox("Abrir este aviso sozinho quando começar uma cópia do Windows")
-        self.auto.setChecked(True)
-        self.body.addWidget(self.auto)
-        self.add_button("Entendi", "primary", self.accept)
+        self.add_button("Fechar", "primary", self.accept)
         self.t = None
         self.update_transfer(t)
 

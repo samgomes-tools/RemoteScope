@@ -157,3 +157,14 @@ def test_vnc_keys_deferred_and_released():
     v.keyPressEvent(ev(P, Qt.Key_F5))
     v.focusOutEvent(QFocusEvent(QEvent.FocusOut))
     assert (0xFFC2, False) in sent and (0xFFE9, False) in sent
+
+
+def test_engine_opts_changes_need_reconnect():
+    from remotescope.core.profiles import Connection
+    from remotescope.ui.page_connections import engine_opts
+    a = Connection(name="x", protocol="RDP", host="h")
+    b = Connection.from_dict(a.to_dict())
+    b.name, b.notes, b.favorite = "y", "nota", True
+    assert engine_opts(a) == engine_opts(b)
+    b.rdp_clipboard = False
+    assert engine_opts(a) != engine_opts(b)
