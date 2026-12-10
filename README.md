@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.2-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.3-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -201,11 +201,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.8.2-x86_64.AppImage
+chmod +x RemoteScope-2.8.3-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.2-x86_64.AppImage
+./RemoteScope-2.8.3-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -368,8 +368,10 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ## Histórico de versões
 
-### 2.8.2
+### 2.8.3
 - **Teclado ao sair e voltar para o app (KDE em Wayland):** ao voltar para o RemoteScope com o mouse fora da sessão (clicando na barra de tarefas, na barra de título ou na barra do app), o teclado ficava no app e a sessão "parava de digitar" até o mouse passar por cima dela. O aviso de janela ativada do Qt não chegava à sessão, e no XWayland o Qt nem percebia que o app estava ativo enquanto o teclado estava na sessão. Agora o app acompanha onde o teclado está pelo próprio X e devolve o teclado à sessão sempre que ele estava nela. Clicar num campo de texto do app continua levando o teclado para o campo.
+
+### 2.8.2
 - **Excluir usuário e senha salvos:** em Configurações → Senhas e segurança, a lista **Usuários e senhas salvos** mostra o usuário de cada conexão e quais senhas estão no chaveiro (conexão, SSH, túnel SSH), inclusive as que sobraram de conexões já excluídas. Dá para excluir só a senha, o usuário e a senha, ou todas as senhas de uma vez. No botão direito de uma conexão, **Esquecer usuário e senha…** faz o mesmo para ela. Agora esquecer (ou excluir a conexão) apaga também as senhas do SSH e do túnel, que antes ficavam no chaveiro.
 - **Teclado depois de ajustar a tela (RDP):** o redesenho automático depois de redimensionar (e o "reajustar agora" da resolução) deixava o teclado parado: a janela da sessão era escondida por um instante com o teclado nela, o foco caía na raiz da tela e o KDE tirava o foco do app. Agora o foco fica dentro do app durante o redesenho e volta para a sessão logo em seguida.
 
