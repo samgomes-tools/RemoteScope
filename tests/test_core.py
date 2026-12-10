@@ -687,3 +687,26 @@ def test_store_v2_drops_auto_share(tmp_path, monkeypatch):
     st.items[0].rdp_share_folder = auto
     st.save()
     assert profiles.Store(str(p)).items[0].rdp_share_folder == auto
+
+
+def test_remap_keeps_focus_inside_app(monkeypatch):
+    """Redesenhar a sessão (esconder e mostrar a janela do FreeRDP) não pode deixar o teclado cair na raiz da tela:
+    o foco passa para a aba antes e volta para a sessão depois."""
+    from remotescope.core import x11
+    calls = []
+
+    class Lib:
+        def __getattr__(self, name):
+            f = lambda *a: calls.append((name, a[1:3] if name == "XSetInputFocus" else a[1:2]))  # noqa: E731
+            f.argtypes = None
+            return f
+    monkeypatch.setattr(x11, "_load", lambda: True)
+    monkeypatch.setattr(x11, "_lib", Lib())
+    monkeypatch.setattr(x11, "_dpy", object())
+    x11.remap(20, 10, refocus=True)
+    names = [c[0] for c in calls]
+    assert names == ["XSetInputFocus", "XUnmapWindow", "XMapWindow", "XSetInputFocus", "XFlush"]
+    assert calls[0][1] == (10, 2) and calls[3][1] == (20, 2)  # RevertToParent
+    calls.clear()
+    x11.remap(20, 10, refocus=False)
+    assert [c[0] for c in calls] == ["XUnmapWindow", "XMapWindow", "XFlush"]

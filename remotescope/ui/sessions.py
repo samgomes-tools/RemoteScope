@@ -1034,9 +1034,7 @@ class ProcessSession(Session):
         if t:  # o foco sai e volta por um instante: não é Alt+Tab
             t.held.clear()
             t.last_tap = None
-        x11.remap(self.child)
-        if had:
-            QTimer.singleShot(60, self.focus_remote)
+        x11.remap(self.child, self.host.wid(), refocus=had)
 
     def _refresh_step(self):
         self.refresh_screen()
@@ -1235,6 +1233,13 @@ class ProcessSession(Session):
                 x11.focus(int(win.winId()))
                 self.host.setFocus()
 
+    def _park_focus(self):
+        """Antes de fechar a janela do motor (encerrar, reconectar, reajustar a resolução): se o teclado está nela,
+        passa para a aba. Senão o X manda o foco para a raiz da tela quando a janela some, o gerenciador de janelas
+        tira o foco do app e o teclado não volta para a sessão nova."""
+        if self.child and self.embedded and x11.input_focus() in x11.descendants(self.child):
+            x11.focus(self.host.wid())
+
     def focus_remote(self):
         if self.child:
             self._focused_child = False
@@ -1312,6 +1317,7 @@ class ProcessSession(Session):
             self.close_tunnel()
         self.poll.stop()
         self.hover.stop()
+        self._park_focus()
         if self.proc:
             p, self.proc = self.proc, None
             try:

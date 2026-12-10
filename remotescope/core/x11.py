@@ -129,7 +129,9 @@ def descendants(wid, depth=3):
 def focus(wid):
     if not _load():
         return
-    _lib.XSetInputFocus(_dpy, wid, 1, 0)  # RevertToPointerRoot, CurrentTime
+    # RevertToParent: se a janela da sessão sumir ou for escondida, o teclado fica na aba (dentro do app) em vez
+    # de ir para a raiz da tela, o que faz o gerenciador de janelas tirar o foco do app
+    _lib.XSetInputFocus(_dpy, wid, 2, 0)
     _lib.XFlush(_dpy)
 
 
@@ -188,15 +190,22 @@ def expose(wid):
     _lib.XFlush(_dpy)
 
 
-def remap(wid):
+def remap(wid, parent=0, refocus=False):
     """Esconde e mostra a janela de novo. No FreeRDP isso pede ao servidor a tela inteira outra vez (a janela
     escondida suspende a imagem; ao reaparecer, o Windows manda tudo de novo): conserta a tela branca ou com
-    pedaços velhos que às vezes fica depois de o Windows trocar de resolução."""
+    pedaços velhos que às vezes fica depois de o Windows trocar de resolução.
+    Se a janela escondida está com o teclado, o X manda o foco para a raiz da tela e o gerenciador de janelas
+    (KWin, principalmente no Wayland) entende que o app perdeu o foco e não devolve mais: o teclado para de
+    funcionar. Por isso o foco passa antes para `parent` (a aba, dentro da mesma janela) e volta logo depois."""
     if not _load() or not wid:
         return
     _lib.XUnmapWindow.argtypes = _lib.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    if refocus and parent:
+        _lib.XSetInputFocus(_dpy, parent, 2, 0)  # RevertToParent, CurrentTime
     _lib.XUnmapWindow(_dpy, wid)
     _lib.XMapWindow(_dpy, wid)
+    if refocus:
+        _lib.XSetInputFocus(_dpy, wid, 2, 0)  # RevertToParent: se a sessão sumir, o foco fica na aba
     _lib.XFlush(_dpy)
 
 
