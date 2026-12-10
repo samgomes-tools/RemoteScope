@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.1-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.2-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -201,11 +201,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.8.1-x86_64.AppImage
+chmod +x RemoteScope-2.8.2-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.1-x86_64.AppImage
+./RemoteScope-2.8.2-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -368,6 +368,9 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ## Histórico de versões
 
+### 2.8.2
+- **Teclado depois de ajustar a tela (RDP):** o redesenho automático depois de redimensionar (e o "reajustar agora" da resolução) deixava o teclado parado: a janela da sessão era escondida por um instante com o teclado nela, o foco caía na raiz da tela e o KDE tirava o foco do app. Agora o foco fica dentro do app durante o redesenho e volta para a sessão logo em seguida.
+
 ### 2.8.1
 - **Botão Arquivos só quando serve:** no SSH continua (transferir arquivos); no RDP só aparece se a conexão tem uma pasta compartilhada escolhida. Antes, ele aparecia em toda sessão Windows e criava uma pasta a mais, sendo que a pasta pessoal já está no Windows como "Home". As conexões que tinham a pasta criada automaticamente pelo botão antigo (`~/RemoteScope/Compartilhada`) deixam de compartilhá-la (a pasta e os arquivos continuam no disco).
 - **Abrir arquivos .rdp com dois cliques:** em Configurações → Dados, o botão **Abrir .rdp e rdp:// com o RemoteScope** registra o app como padrão para arquivos .rdp e .remmina e links rdp://. Com o app já aberto, o arquivo vai para a janela aberta (sem abrir outra). Antes de conectar, o app mostra o servidor e o que o arquivo compartilha, para você confirmar; um arquivo de fora nunca compartilha a sua pasta pessoal.
@@ -376,7 +379,6 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Mais aparelhos no Windows remoto:** pendrives e HDs externos (inclusive os conectados com a sessão aberta), leitor de cartão e token (certificado digital A3, e-CPF, e-CNPJ; precisa do serviço pcscd) e outros aparelhos USB.
 - **Sem o botão Excluir no painel da direita:** excluir uma conexão fica no menu do botão direito e na tecla Delete.
 - **Tela branca depois de redimensionar (RDP):** quando o Windows troca de resolução e não manda a imagem nova inteira, a sessão ficava branca até algo mudar na tela. Agora, depois de redimensionar, o app pede ao Windows a tela inteira de novo (sem reconectar). Também dá para pedir na mão: **Resolução → Redesenhar a tela**.
-- **Teclado depois de ajustar a tela (RDP):** o redesenho automático depois de redimensionar (e o "reajustar agora" da resolução) deixava o teclado parado: a janela da sessão era escondida por um instante com o teclado nela, o foco caía na raiz da tela e o KDE tirava o foco do app. Agora o foco fica dentro do app durante o redesenho e volta para a sessão logo em seguida.
 - **Aviso ao ligar a área de transferência (RDP):** ao marcar "Compartilhar a área de transferência" na conexão, uma janela explica que, ao colar aqui arquivos copiados no Windows, fechar a janela de origem no Windows faz a cópia falhar. A janela não abre mais sozinha a cada cópia (o botão "Copiando" na barra da sessão continua mostrando os detalhes).
 - **Alterações valem na sessão aberta:** ao salvar mudanças numa conexão que está conectada (área de transferência, impressoras, pastas, som…), o app oferece reconectar para aplicar. Antes, desmarcar a área de transferência com a sessão aberta não tinha efeito até a próxima conexão.
 
