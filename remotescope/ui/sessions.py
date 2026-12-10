@@ -4,7 +4,7 @@ import re
 import threading
 import time
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QRect, QRectF, QSize, QTimer, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QProcess, QProcessEnvironment, QRect, QRectF, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QVBoxLayout,
                                QWidget)
@@ -1000,6 +1000,8 @@ class ProcessSession(Session):
         self.hover = QTimer(self)
         self.hover.setInterval(150)
         self.hover.timeout.connect(self._hover_focus)
+        QApplication.instance().focusChanged.connect(self._app_focus_changed)
+        QApplication.instance().applicationStateChanged.connect(self._app_state)
         # a janela do FreeRDP acompanha a aba; o pedido de resolução ao Windows sai depois que o arraste para
         self._fit_timer = QTimer(self)
         self._fit_timer.setSingleShot(True)
@@ -1204,8 +1206,21 @@ class ProcessSession(Session):
             self.watch()
         if not self.isVisible():
             return
+        # onde o teclado está, sem depender do Qt: no XWayland (KDE em Wayland) o Qt não se vê como ativo enquanto
+        # o teclado está na janela do FreeRDP, então "saiu do app" nem sempre é avisado. Lembrar aqui que o
+        # teclado estava na sessão é o que faz ele voltar para ela quando o usuário volta ao app.
+        cur0 = x11.input_focus()
+        tree = getattr(self, "_child_tree", None)
+        if tree is None or self.child not in tree or (cur0 and cur0 not in tree and self._ticks % 8 == 0):
+            tree = self._child_tree = x11.descendants(self.child)
+        if cur0 in tree:
+            self.kbd_home = True
         win = self.window()
-        if not win.isActiveWindow() or QApplication.activeModalWidget() or QApplication.activePopupWidget():
+        # "o app está com o teclado": pelo Qt ou pelo próprio X (no XWayland o Qt se acha inativo enquanto o
+        # teclado está na janela do FreeRDP, e este acompanhamento parava; clicar num campo do app não tirava o
+        # teclado da sessão)
+        has_kbd = win.isActiveWindow() or cur0 in tree or (cur0 > 1 and x11.inside(cur0, int(win.winId())))
+        if not has_kbd or QApplication.activeModalWidget() or QApplication.activePopupWidget():
             self._focused_child = False
             return
         inside = self.host.rect().contains(self.host.mapFromGlobal(QCursor.pos()))
@@ -1231,7 +1246,9 @@ class ProcessSession(Session):
             self._focused_child = False
             if win.frameGeometry().contains(QCursor.pos()) and x11.input_focus() in (getattr(self, "_child_tree", None) or ()):
                 x11.focus(int(win.winId()))
-                self.host.setFocus()
+                if not self._typing_widget(QApplication.focusWidget()):
+                    self.host.setFocus()  # sem roubar o foco de um campo que o usuário acabou de clicar
+                self.kbd_home = False  # o teclado foi para o resto do app (barra, lista): fica lá ao voltar
 
     def _park_focus(self):
         """Antes de fechar a janela do motor (encerrar, reconectar, reajustar a resolução): se o teclado está nela,
@@ -1240,25 +1257,98 @@ class ProcessSession(Session):
         if self.child and self.embedded and x11.input_focus() in x11.descendants(self.child):
             x11.focus(self.host.wid())
 
+    kbd_home = False  # o teclado estava na sessão (e não em outra parte do app) da última vez que esteve no app
+
+    def _app_focus_changed(self, old, new):
+        """Clicar num campo de texto ou numa lista do app tira o teclado da sessão de propósito: ao voltar para o
+        app, ele fica onde o usuário deixou. Botões não contam (clicar neles não é "ir digitar ali"), nem a troca
+        que o Qt faz ao reativar a janela."""
+        if new is None or new is self.host or new.window() is not self.window():
+            return
+        recent = old is None or time.monotonic() - getattr(self, "_activated_at", 0) < 0.6
+        if recent and not new.rect().contains(new.mapFromGlobal(QCursor.pos())):
+            return  # o Qt devolvendo o foco ao reativar a janela, não um clique do usuário
+        if self._typing_widget(new):
+            self.kbd_home = False
+
     def focus_remote(self):
         if self.child:
+            self.kbd_home = True
             self._focused_child = False
             QTimer.singleShot(60, lambda: self.child and x11.focus(self.child))
 
     def changeEvent(self, ev):
-        if ev.type() == ev.Type.ActivationChange and self.state == "connected" and self.child:
-            from .keyguard import KeyGuard
-            if not self.window().isActiveWindow():
-                # saiu do app: lembra se o teclado estava na sessão, para devolvê-lo ao voltar
-                g = KeyGuard.get()
-                self._return_kbd = g.kbd_was_in(self) if g.track_of(self) else self._focused_child
-            elif self.isVisible():
-                # voltou (Alt+Tab, clique na barra de tarefas): o teclado volta para a sessão se estava nela,
-                # se o mouse está sobre ela ou no modo Teclado — mesmo que o mouse esteja na barra de tarefas
-                inside = self.host.rect().contains(self.host.mapFromGlobal(QCursor.pos()))
-                if inside or self.grab or getattr(self, "_return_kbd", False):
-                    self.focus_remote()
+        if ev.type() == ev.Type.ActivationChange:
+            self._activation(self.window().isActiveWindow())
         super().changeEvent(ev)
+
+    def _app_state(self, state):
+        # o aviso de "janela ativada" do Qt nem sempre chega ao widget da sessão (a janela do FreeRDP embutida
+        # confunde o Qt, principalmente no XWayland). O estado do aplicativo e o aviso na janela principal chegam;
+        # o do aplicativo vem um instante antes de a janela constar como ativa, então confere logo depois.
+        if state == Qt.ApplicationActive:
+            QTimer.singleShot(30, lambda: self._activation(self.window().isActiveWindow()))
+        else:
+            self._activation(False)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.ActivationChange and obj is getattr(self, "_watched_win", None):
+            self._activation(obj.isActiveWindow())
+        return super().eventFilter(obj, ev)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        win = self.window()
+        if win is not self and win is not getattr(self, "_watched_win", None):
+            if getattr(self, "_watched_win", None) is not None:
+                self._watched_win.removeEventFilter(self)
+            self._watched_win = win
+            win.installEventFilter(self)
+
+    def _activation(self, active):
+        """Saiu do app ou voltou para ele (Alt+Tab, clique na barra de tarefas ou na janela)."""
+        if active == getattr(self, "_was_active", None):
+            return
+        self._was_active = active
+        if self.state != "connected" or not self.child:
+            return
+        from .keyguard import KeyGuard
+        if not active:
+            # saiu do app: lembra se o teclado estava na sessão, para devolvê-lo ao voltar
+            g = KeyGuard.get()
+            if (g.kbd_was_in(self) if g.track_of(self) else self._focused_child):
+                self.kbd_home = True
+        elif self.isVisible():
+            self._activated_at = time.monotonic()
+            # decide um instante depois, quando o clique que trouxe a janela (se foi um clique) já chegou ao app
+            QTimer.singleShot(80, self._return_keyboard)
+
+    @staticmethod
+    def _typing_widget(w):
+        """O widget (ou o pai próximo dele) é um lugar onde se digita? (campo, caixa de seleção editável, lista)"""
+        from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QComboBox, QLineEdit, QPlainTextEdit,
+                                       QTextEdit)
+        kinds = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox, QAbstractItemView, QComboBox)
+        for _ in range(3):
+            if w is None:
+                return False
+            if isinstance(w, kinds) and not (isinstance(w, QComboBox) and not w.isEditable()):
+                return True
+            w = w.parentWidget()
+        return False
+
+    def _return_keyboard(self):
+        """Voltou ao app: o teclado volta para a sessão se estava nela, se o mouse está sobre ela ou no modo Teclado
+        — mesmo com o mouse na barra de tarefas ou na barra de título. Se a volta foi um clique num campo do app
+        (o endereço, a busca), o teclado fica no campo."""
+        if not self._was_active or self.state != "connected" or not self.child:
+            return
+        if self._typing_widget(QApplication.widgetAt(QCursor.pos())):
+            self.kbd_home = False
+            return
+        inside = self.host.rect().contains(self.host.mapFromGlobal(QCursor.pos()))
+        if inside or self.grab or self.kbd_home:
+            self.focus_remote()
 
     def _guard(self, on):
         """Liga/desliga o vigia do teclado (ver keyguard.py). Só no RDP."""

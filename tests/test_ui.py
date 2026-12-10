@@ -222,3 +222,38 @@ def test_forget_user_and_password(tmp_path, monkeypatch):
     ps._forget_every()
     assert keyring == {}
     app.processEvents()
+
+
+def test_keyboard_returns_to_session_on_app_activation(monkeypatch):
+    """Voltar ao app devolve o teclado à sessão quando ele estava nela, mesmo que o Qt não avise a sessão (no
+    XWayland o aviso de janela ativada não chega ao widget); clicar num campo de texto do app não conta."""
+    app = _app()
+    from PySide6.QtWidgets import QComboBox, QLineEdit, QPushButton, QWidget
+    from remotescope.ui import sessions
+    S = sessions.ProcessSession
+    assert S._typing_widget(QLineEdit()) and not S._typing_widget(QPushButton())
+    assert not S._typing_widget(QComboBox()) and S._typing_widget(QLineEdit(QWidget()))
+
+    class Fake:
+        state, child, grab, kbd_home, _focused_child = "connected", 123, False, False, False
+        host = QWidget()
+        calls = []
+        def isVisible(self): return True
+        def focus_remote(self): self.calls.append("focus")
+        _typing_widget = staticmethod(S._typing_widget)
+    f = Fake()
+    monkeypatch.setattr(sessions.QTimer, "singleShot", lambda ms, fn: fn())
+    monkeypatch.setattr(sessions.QApplication, "widgetAt", lambda *a: None)
+    from PySide6.QtCore import QPoint
+    monkeypatch.setattr(sessions.QCursor, "pos", lambda: QPoint(-5000, -5000))  # mouse fora da sessão
+    S._activation(f, False)
+    f.kbd_home = True
+    f._return_keyboard = lambda: S._return_keyboard(f)
+    S._activation(f, True)
+    assert f.calls == ["focus"]
+    S._activation(f, True)  # aviso repetido (Qt + estado do app): não faz de novo
+    assert f.calls == ["focus"]
+    f.calls.clear(); S._activation(f, False); f.kbd_home = False
+    S._activation(f, True)
+    assert f.calls == []  # o teclado estava em outra parte do app e o mouse está fora da sessão
+    app.processEvents()
