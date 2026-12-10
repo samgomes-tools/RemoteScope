@@ -181,3 +181,44 @@ def test_files_button_only_when_useful():
     assert files_useful(NS(proto="SSH", conn=Connection(protocol="SSH", host="h")))
     assert not files_useful(NS(proto="VNC", conn=Connection(protocol="VNC", host="h")))
     assert not files_useful(None)
+
+
+def test_forget_user_and_password(tmp_path, monkeypatch):
+    """Configurações → Senhas e segurança lista usuários e senhas salvos e deixa apagar."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    app = _app()
+    from remotescope.core import secrets
+    from remotescope.core.profiles import Connection
+    from remotescope.ui import kit, page_settings
+    from remotescope.ui.window import MainWindow
+    keyring = {"r1": "pw", "r1:tunnel": "t", "gone": "old"}
+    monkeypatch.setattr(secrets, "available", lambda: True)
+    monkeypatch.setattr(secrets, "saved_ids", lambda: secrets.parse_search(
+        "\n".join(f"attribute.connection = {k}" for k in keyring)))
+    monkeypatch.setattr(secrets, "clear", lambda k: keyring.pop(k, None) is not None)
+    monkeypatch.setattr(secrets, "lookup", lambda k: keyring.get(k))
+    monkeypatch.setattr(kit, "ask", lambda *a, **k: True)
+    w = MainWindow(startup_checks=False)
+    r1 = Connection(name="Win", protocol="RDP", host="w", username="ana")
+    r1.id = "r1"
+    v = Connection(name="Vnc", protocol="VNC", host="v")
+    w.store.add(r1)
+    w.store.add(v)
+    w.p_conn.reload()
+    ps = w.findChild(page_settings.SettingsPage)
+    ps._fill_creds(w.p_conn, secrets.saved_ids())
+    rows = {ps.creds.topLevelItem(i).text(0): ps.creds.topLevelItem(i) for i in range(ps.creds.topLevelItemCount())}
+    assert set(rows) == {"Win", "(conexão excluída)"}  # a VNC sem usuário nem senha não aparece
+    assert rows["Win"].text(1) == "ana" and rows["Win"].text(2) == "conexão, túnel SSH"
+    monkeypatch.setattr(ps, "load_creds", lambda: ps._fill_creds(w.p_conn, secrets.saved_ids()))
+    rows["Win"].setSelected(True)
+    ps._forget_creds(user=False)
+    assert "r1" not in keyring and "r1:tunnel" not in keyring and w.store.get("r1").username == "ana"
+    ps.creds.topLevelItem(0).setSelected(True)
+    ps._forget_creds(user=True)
+    assert w.store.get("r1").username == ""
+    assert "gone" in keyring
+    ps._forget_every()
+    assert keyring == {}
+    app.processEvents()

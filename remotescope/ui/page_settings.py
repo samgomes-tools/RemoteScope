@@ -4,9 +4,9 @@ import os
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout,
-                               QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                               QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+                               QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import theme
 from .kit import btn
@@ -63,6 +63,7 @@ class SettingsPage(QWidget):
             self.cats.addItem(it)
             self.pages.addWidget(self._page(key, title, sub))
         self.cats.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.cats.currentRowChanged.connect(lambda i: CATEGORIES[i][0] == "security" and self.load_creds())
         self.cats.setCurrentRow(0)
 
         # barra de botões
@@ -208,6 +209,8 @@ class SettingsPage(QWidget):
         self._checks("security", "Senhas:", self.remember)
         self.sec_hint = self._note("security", "")
         self._sep("security")
+        self._build_creds()
+        self._sep("security")
         self.cert = QCheckBox("Conexões rápidas RDP ignoram o certificado do servidor")
         self._checks("security", "Certificados:", self.cert)
         self._note("security", "Use só em rede de confiança: sem verificar o certificado, não dá para saber "
@@ -304,6 +307,167 @@ class SettingsPage(QWidget):
             w.currentIndexChanged.connect(self._changed)
         self.shots.textChanged.connect(self._changed)
 
+    # ------------------------------------------------------------------ usuários e senhas salvos
+    def _build_creds(self):
+        """Lista do que o app guardou de cada conexão (usuário na conexão, senhas no chaveiro), para apagar."""
+        box = QWidget()
+        box.setFixedWidth(560)
+        v = QVBoxLayout(box)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        t = self.creds = QTreeWidget()
+        t.setObjectName("CredList")
+        t.setHeaderLabels(["Conexão", "Usuário", "Senha guardada"])
+        t.setRootIsDecorated(False)
+        t.setUniformRowHeights(True)
+        t.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        t.setMinimumHeight(190)
+        t.setMaximumHeight(260)
+        h = t.header()
+        h.setStretchLastSection(False)
+        h.setSectionResizeMode(0, QHeaderView.Stretch)
+        h.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        t.itemSelectionChanged.connect(self._creds_sel)
+        v.addWidget(t)
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        self.b_forget_pw = btn("Excluir a senha", None, lambda: self._forget_creds(user=False))
+        self.b_forget_pw.setIcon(QIcon.fromTheme("edit-clear-history"))
+        self.b_forget_pw.setToolTip("Apaga a senha do chaveiro; o usuário continua na conexão")
+        self.b_forget_all = btn("Excluir usuário e senha", None, lambda: self._forget_creds(user=True))
+        self.b_forget_all.setIcon(QIcon.fromTheme("edit-delete"))
+        self.b_forget_all.setToolTip("Apaga a senha do chaveiro e tira o usuário da conexão")
+        row.addWidget(self.b_forget_pw)
+        row.addWidget(self.b_forget_all)
+        row.addStretch(1)
+        b_every = btn("Excluir todas as senhas…", None, self._forget_every)
+        b_every.setIcon(QIcon.fromTheme("edit-clear-all"))
+        b_every.setToolTip("Apaga do chaveiro todas as senhas guardadas pelo RemoteScope")
+        row.addWidget(b_every)
+        v.addLayout(row)
+        self.creds_hint = QLabel("")
+        self.creds_hint.setObjectName("Muted")
+        self.creds_hint.setWordWrap(True)
+        v.addWidget(self.creds_hint)
+        self.forms["security"].addRow("Usuários e senhas\nsalvos:", box)
+        self._creds_sel()
+
+    def _conn_page(self):
+        w = self.window()
+        return getattr(w, "p_conn", None)
+
+    def load_creds(self):
+        """Preenche a lista. O chaveiro é lido numa thread (o KWallet pode pedir para destravar)."""
+        pc = self._conn_page()
+        if pc is None:
+            return
+        self._fill_creds(pc, None, loading=secrets.available())
+        if not secrets.available():
+            return
+        import threading
+        from .sshflow import invoker
+        inv = invoker()
+        self._creds_gen = gen = getattr(self, "_creds_gen", 0) + 1
+
+        def work():
+            found = secrets.saved_ids()
+            inv.call(lambda: gen == self._creds_gen and self._fill_creds(pc, found))
+        threading.Thread(target=work, name="chaveiro-lista", daemon=True).start()
+
+    def _fill_creds(self, pc, found, loading=False):
+        t = self.creds
+        keep = {it.data(0, Qt.UserRole) for it in t.selectedItems()}
+        t.clear()
+        failed = found is None and not loading and secrets.available()
+        found = dict(found or {})
+        for c in pc.store.items:
+            kinds = found.pop(c.id, set())
+            if c.id in pc._pw_cache:
+                kinds = kinds | {""}
+            if not c.username and not kinds:
+                continue
+            pw = ", ".join(secrets.KINDS[k] for k in secrets.SUFFIXES if k in kinds) or "—"
+            if loading and not kinds:
+                pw = "…"
+            it = QTreeWidgetItem([c.title(), c.username or "—", pw])
+            it.setIcon(0, QIcon.fromTheme("network-server"))
+            it.setToolTip(0, f"{c.protocol} {c.address()}")
+            it.setData(0, Qt.UserRole, c.id)
+            t.addTopLevelItem(it)
+        for cid, kinds in found.items():  # senhas de conexões que já não existem
+            it = QTreeWidgetItem(["(conexão excluída)", "—",
+                                  ", ".join(secrets.KINDS[k] for k in secrets.SUFFIXES if k in kinds)])
+            it.setIcon(0, QIcon.fromTheme("edit-delete"))
+            it.setToolTip(0, "A conexão foi apagada, mas a senha ficou no chaveiro")
+            it.setData(0, Qt.UserRole, cid)
+            t.addTopLevelItem(it)
+        for i in range(t.topLevelItemCount()):
+            if t.topLevelItem(i).data(0, Qt.UserRole) in keep:
+                t.topLevelItem(i).setSelected(True)
+        if loading:
+            msg = "Lendo o chaveiro do sistema…"
+        elif not secrets.available():
+            msg = "O secret-tool não está instalado: nenhuma senha fica guardada, só os usuários das conexões."
+        elif failed:
+            msg = ("Não foi possível ler o chaveiro (ele pode estar trancado). A lista mostra só os usuários e as "
+                   "senhas usadas desde que o app abriu; excluir apaga do chaveiro do mesmo jeito.")
+        elif t.topLevelItemCount() == 0:
+            msg = "Nenhum usuário ou senha salvo."
+        else:
+            msg = ("Selecione uma ou mais linhas. Vale na hora (não precisa de Aplicar); na próxima conexão o "
+                   "que foi apagado é pedido de novo.")
+        self.creds_hint.setText(msg)
+        self._creds_sel()
+
+    def _creds_sel(self):
+        items = self.creds.selectedItems()
+        self.b_forget_pw.setEnabled(bool(items))
+        self.b_forget_all.setEnabled(bool(items))
+
+    def _forget_creds(self, user):
+        from .kit import ask
+        pc = self._conn_page()
+        ids = [it.data(0, Qt.UserRole) for it in self.creds.selectedItems()]
+        if not pc or not ids:
+            return
+        names = [it.text(0) for it in self.creds.selectedItems()]
+        what = "o usuário e a senha" if user else "a senha"
+        alvo = f"de \"{names[0]}\"" if len(ids) == 1 else f"de {len(ids)} conexões"
+        if not ask(self.window(), "Excluir usuário e senha" if user else "Excluir senha",
+                   f"Excluir {what} {alvo}?",
+                   details="Na próxima conexão o app pede de novo.", yes="Excluir", yes_kind="danger", kind="warn"):
+            return
+        for cid in ids:
+            c = pc.store.get(cid)
+            if c is not None:
+                pc.forget_credentials(c, user=user)
+            else:
+                secrets.clear_all(cid)
+        self.load_creds()
+
+    def _forget_every(self):
+        from .kit import ask
+        pc = self._conn_page()
+        if not pc:
+            return
+        if not ask(self.window(), "Excluir todas as senhas",
+                   "Excluir todas as senhas que o RemoteScope guardou no chaveiro?",
+                   details="Os usuários das conexões continuam. Na próxima conexão cada senha é pedida de novo.",
+                   yes="Excluir todas", yes_kind="danger", kind="error",
+                   confirm="Sim, apagar todas as senhas"):
+            return
+        ids = set((secrets.saved_ids() or {}).keys()) | {c.id for c in pc.store.items}
+        for cid in ids:
+            secrets.clear_all(cid)
+            c = pc.store.get(cid)
+            if c is not None:
+                c._has_pw = False
+        pc._pw_cache.clear()
+        pc.log.emit("info", "Todas as senhas guardadas foram excluídas do chaveiro")
+        pc.selection_changed()
+        self.load_creds()
+
     # ------------------------------------------------------------------ dados
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, "Pasta das capturas", self.shots.text() or os.path.expanduser("~"))
@@ -397,6 +561,9 @@ class SettingsPage(QWidget):
     def showEvent(self, ev):
         super().showEvent(ev)
         self._sync_bar()
+        i = self.cats.currentRow()
+        if 0 <= i < len(CATEGORIES) and CATEGORIES[i][0] == "security":
+            self.load_creds()
         self._fill_about()
 
     def load(self):

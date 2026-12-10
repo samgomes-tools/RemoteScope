@@ -710,3 +710,20 @@ def test_remap_keeps_focus_inside_app(monkeypatch):
     calls.clear()
     x11.remap(20, 10, refocus=False)
     assert [c[0] for c in calls] == ["XUnmapWindow", "XMapWindow", "XFlush"]
+
+
+def test_secrets_search_and_clear_all(monkeypatch):
+    from remotescope.core import secrets
+    out = ("[/org/freedesktop/secrets/collection/login/1]\nlabel = RemoteScope: A\nsecret = x\n"
+           "attribute.application = remotescope\nattribute.connection = abc\n\n"
+           "[/org/freedesktop/secrets/collection/login/2]\nattribute.connection = abc:ssh\n"
+           "[/3]\nattribute.connection = zzz:tunnel\n")
+    assert secrets.parse_search(out) == {"abc": {"", ":ssh"}, "zzz": {":tunnel"}}
+    cleared = []
+
+    class R:
+        returncode = 0
+    monkeypatch.setattr(secrets, "available", lambda: True)
+    monkeypatch.setattr(secrets, "_run", lambda args, inp=None, timeout=15: cleared.append(args[-1]) or R())
+    assert secrets.clear_all("abc")
+    assert cleared == ["abc", "abc:ssh", "abc:tunnel"]

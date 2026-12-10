@@ -369,6 +369,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.2
+- **Excluir usuário e senha salvos:** em Configurações → Senhas e segurança, a lista **Usuários e senhas salvos** mostra o usuário de cada conexão e quais senhas estão no chaveiro (conexão, SSH, túnel SSH), inclusive as que sobraram de conexões já excluídas. Dá para excluir só a senha, o usuário e a senha, ou todas as senhas de uma vez. No botão direito de uma conexão, **Esquecer usuário e senha…** faz o mesmo para ela. Agora esquecer (ou excluir a conexão) apaga também as senhas do SSH e do túnel, que antes ficavam no chaveiro.
 - **Teclado depois de ajustar a tela (RDP):** o redesenho automático depois de redimensionar (e o "reajustar agora" da resolução) deixava o teclado parado: a janela da sessão era escondida por um instante com o teclado nela, o foco caía na raiz da tela e o KDE tirava o foco do app. Agora o foco fica dentro do app durante o redesenho e volta para a sessão logo em seguida.
 
 ### 2.8.1

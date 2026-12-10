@@ -1807,8 +1807,8 @@ class ConnectionsPage(QWidget):
             m.addAction(I("star"), "Desfavoritar" if c.favorite else "Favoritar", self.toggle_fav)
             m.addAction(QIcon.fromTheme("edit-copy"), "Copiar endereço",
                         lambda: QGuiApplication.clipboard().setText(c.address()))
-            if c.id in self._pw_cache or getattr(c, "_has_pw", False):
-                m.addAction(QIcon.fromTheme("edit-clear-history"), "Esquecer a senha", self.forget_password)
+            if c.username or self._has_password(c) or c.protocol == "SSH" or c.tunnel:
+                m.addAction(QIcon.fromTheme("edit-clear-history"), "Esquecer usuário e senha…", self.forget_password)
             if c.wol_mac:
                 m.addAction(QIcon.fromTheme("system-shutdown"), "Ligar (Wake-on-LAN)", self.wake_selected)
             if c.protocol == "SSH":
@@ -1906,19 +1906,51 @@ class ConnectionsPage(QWidget):
                    yes="Excluir", yes_kind="danger", kind="error"):
             return
         self.store.remove(c)
-        secrets.clear(c.id)
+        secrets.clear_all(c.id)
         self._pw_cache.pop(c.id, None)
         self.home.fill_groups()
         self.home.refill()
         self.log.emit("info", f"Conexão excluída: {c.title()}")
 
     def forget_password(self):
+        """Botão direito → Esquecer usuário e senha: pergunta se apaga só a senha ou também o usuário."""
         c = self.selected()
-        if c:
-            secrets.clear(c.id)
-            self._pw_cache.pop(c.id, None)
-            c._has_pw = False
-            self.selection_changed()
+        if not c:
+            return
+        from PySide6.QtWidgets import QMessageBox
+        m = QMessageBox(self.window())
+        m.setWindowTitle("Esquecer usuário e senha")
+        m.setIcon(QMessageBox.Question)
+        m.setText(f"O que esquecer de \"{c.title()}\"?")
+        m.setInformativeText(
+            (f"Usuário salvo: {c.username}\n" if c.username else "") +
+            "A senha sai do chaveiro do sistema e da memória do app; na próxima conexão ela é pedida de novo.")
+        b_pw = m.addButton("Só a senha", QMessageBox.AcceptRole)
+        b_pw.setIcon(QIcon.fromTheme("edit-clear-history"))
+        b_all = m.addButton("Usuário e senha", QMessageBox.AcceptRole) if c.username else None
+        if b_all:
+            b_all.setIcon(QIcon.fromTheme("edit-delete"))
+        m.addButton("Cancelar", QMessageBox.RejectRole)
+        m.setDefaultButton(b_pw)
+        m.exec()
+        if m.clickedButton() in (b_pw, b_all):
+            self.forget_credentials(c, user=m.clickedButton() is b_all)
+
+    def forget_credentials(self, c, user=False):
+        """Apaga as senhas guardadas da conexão (conexão, SSH e túnel) e, se pedido, o usuário salvo nela."""
+        secrets.clear_all(c.id)
+        self._pw_cache.pop(c.id, None)
+        c._has_pw = False
+        what = "senha"
+        if user and c.username:
+            c.username = ""
+            what = "usuário e senha"
+            if self.store.is_saved(c):
+                self.store.update(c)
+            self.home.refill(c.id)
+        self.log.emit("info", f"{what.capitalize()} esquecidos: {c.title()}" if user else f"Senha esquecida: {c.title()}")
+        self.selection_changed()
+        return what
 
     # ------------------------------------------------------------ senhas
     def _has_password(self, c):
