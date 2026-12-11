@@ -80,9 +80,6 @@ class MainWindow(QMainWindow):
         self.engines = QLabel()
         self.engines.setObjectName("Muted")
         sb.addPermanentWidget(self.engines)
-        self.ver = QLabel(f"RemoteScope {VERSION}")
-        self.ver.setObjectName("Muted")
-        sb.addPermanentWidget(self.ver)
         self.upd_pill = UpdatePill()
         self.upd_pill.clicked.connect(lambda: self.show_update())
         sb.addPermanentWidget(self.upd_pill)
@@ -211,7 +208,7 @@ class MainWindow(QMainWindow):
         fr = self.env.freerdp
         ssh = self.env.ssh
         eng = (f"{('FreeRDP ' + str(fr.get('version') or '')).strip() if fr else 'sem FreeRDP'}  ·  "
-               f"{('OpenSSH ' + str(ssh.get('version') or '')).strip() if ssh else 'sem OpenSSH'}  ·  ")
+               f"{('OpenSSH ' + str(ssh.get('version') or '')).strip() if ssh else 'sem OpenSSH'}  ·  RemoteScope {VERSION}")
         if self.engines.text() != eng:
             self.engines.setText(eng)
         if self._flash:

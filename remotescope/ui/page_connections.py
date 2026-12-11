@@ -1,7 +1,7 @@
 """Página principal no estilo do KRDC: barra de conexão rápida, abas de sessão e a lista de conexões."""
 import time
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPalette, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
@@ -422,14 +422,27 @@ def _status_of(page, c):
 
 class GridDelegate(QStyledItemDelegate):
     """Cartão da vista em ícones: miniatura (ou ícone do protocolo), nome e status colorido."""
-    W, H, PH = 196, 168, 110
+    W, H, PH = 196, 168, 110  # tamanho mínimo; os cartões crescem para ocupar a largura toda
+    MAXW = 300
 
     def __init__(self, page, view):
         super().__init__(view)
         self.page = page
+        self.w, self.h, self.ph = self.W, self.H, self.PH
 
     def sizeHint(self, opt, idx):
-        return QSize(self.W, self.H)
+        return QSize(self.w, self.h)
+
+    def fit(self, avail, gap=10):
+        """Distribui os cartões pela largura disponível (sem sobra vazia à direita). Devolve True se mudou."""
+        cols = max(1, (avail + gap) // (self.W + gap))
+        w = min(self.MAXW, max(self.W, avail // cols - gap))
+        ph = max(self.PH, int((w - 16) * 0.6))
+        if (w, ph) == (self.w, self.ph):
+            return False
+        self.w, self.ph = w, ph
+        self.h = self.H - self.PH + ph
+        return True
 
     def paint(self, p, opt, idx):
         view = self.parent()
@@ -442,7 +455,7 @@ class GridDelegate(QStyledItemDelegate):
         if c is None:
             return
         r = opt.rect.adjusted(8, 8, -8, -6)
-        prev = QRect(r.x(), r.y(), r.width(), self.PH)
+        prev = QRect(r.x(), r.y(), r.width(), self.ph)
         p.save()
         p.setRenderHint(QPainter.Antialiasing)
         pm = thumbs.pixmap(c.id, prev.width(), prev.height()) if self.page.settings["thumbnails"] else None
@@ -496,6 +509,13 @@ class GridDelegate(QStyledItemDelegate):
 
 class HomeTab(QWidget):
     """Aba "Conexões remotas": grupos, lista e painel lateral."""
+
+    def eventFilter(self, obj, ev):
+        if obj is self.grid.viewport() and ev.type() == QEvent.Resize:
+            if self.grid_delegate.fit(ev.size().width() - 2 * self.grid.spacing() - 4):
+                d = self.grid_delegate
+                self.grid.setGridSize(QSize(d.w + 10, d.h + 10))
+        return super().eventFilter(obj, ev)
 
     def __init__(self, page):
         super().__init__()
@@ -577,7 +597,7 @@ class HomeTab(QWidget):
         h.setSectionResizeMode(0, QHeaderView.Stretch)  # o nome ocupa a sobra: nada de rolagem lateral
         h.setMinimumSectionSize(60)
         h.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        for i, wdt in ((1, 100), (2, 72), (3, 84), (4, 132), (5, 84), (6, 92), (7, 122)):
+        for i, wdt in ((1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
             self.tree.setColumnWidth(i, wdt)
         # o protocolo já aparece no ícone do nome; dá para mostrar de volta pelo clique direito no cabeçalho
         h.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -611,8 +631,10 @@ class HomeTab(QWidget):
         self.grid.setSpacing(6)
         self.grid.setSelectionMode(QAbstractItemView.SingleSelection)
         self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.grid.setItemDelegate(GridDelegate(page, self.grid))
+        self.grid_delegate = GridDelegate(page, self.grid)
+        self.grid.setItemDelegate(self.grid_delegate)
         self.grid.setGridSize(QSize(GridDelegate.W + 10, GridDelegate.H + 10))
+        self.grid.viewport().installEventFilter(self)
         self.grid_by_id = {}
         from PySide6.QtGui import QKeySequence, QShortcut
         QShortcut(QKeySequence.Delete, self.grid, page.delete_selected, context=Qt.WidgetShortcut)
