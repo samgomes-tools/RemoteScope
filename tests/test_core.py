@@ -738,3 +738,25 @@ def test_session_window_ignores_qt_helper_windows(monkeypatch):
     monkeypatch.setattr(x11, "children", lambda wid: [freerdp, qt_helper])
     assert x11.same_client(host, qt_helper) and not x11.same_client(host, freerdp)
     assert x11.foreign_children(host) == [freerdp]
+
+
+def test_ssh_without_keys_asks_password(monkeypatch):
+    """Sem chave, sem agente e sem senha guardada o paramiko dá "No authentication methods available" (não um erro
+    de autenticação): o app tem de pedir a senha, não dizer que não há conexão (Arquivos/SFTP não abria)."""
+    import paramiko
+    import pytest
+    from remotescope.core import sshlib
+
+    def boom(self, **kw):
+        if kw.get("password"):
+            raise paramiko.AuthenticationException("Authentication failed.")
+        raise paramiko.SSHException("No authentication methods available")
+    monkeypatch.setattr(paramiko.SSHClient, "connect", boom)
+    with pytest.raises(sshlib.NeedPassword):
+        sshlib._client("h", 22, "u", "", "", "no", set())
+    with pytest.raises(sshlib.AuthFailed):
+        sshlib._client("h", 22, "u", "", "errada", "no", set())
+    monkeypatch.setattr(paramiko.SSHClient, "connect",
+                        lambda self, **kw: (_ for _ in ()).throw(paramiko.SSHException("Error reading SSH protocol banner")))
+    with pytest.raises(OSError):
+        sshlib._client("h", 22, "u", "", "", "no", set())

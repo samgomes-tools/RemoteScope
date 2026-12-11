@@ -106,7 +106,13 @@ def _client(host, port, user, key_file, password, hostkey_mode, trusted, sock=No
     except (socket.gaierror,) as e:
         c.close()
         raise OSError(f"O endereço {host} não foi encontrado (DNS).") from e
-    except (OSError, paramiko.SSHException) as e:
+    except paramiko.SSHException as e:
+        c.close()
+        if not password and "authentication methods" in str(e).lower():
+            # sem chave, sem agente e sem senha guardada o paramiko nem tenta: falta só pedir a senha
+            raise NeedPassword(str(e)) from e
+        raise OSError(f"Sem conexão SSH com {host}:{port} ({e}).") from e
+    except OSError as e:
         c.close()
         raise OSError(f"Sem conexão SSH com {host}:{port} ({e}).") from e
     return c
