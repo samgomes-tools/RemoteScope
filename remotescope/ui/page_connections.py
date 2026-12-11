@@ -22,6 +22,12 @@ from .widgets import KeyVal, dot_icon, proto_icon, proto_pixmap
 
 COLS = ["Nome", "Status", "Resposta", "Protocolo", "Servidor", "Usuário", "Grupo", "Última conexão"]
 C_STATUS, C_RESP, C_PROTO, C_LAST = 1, 2, 3, 7
+COL_DEFAULT = {0: 260, 1: 100, 2: 72, 3: 84, 4: 132, 5: 130, 6: 92, 7: 122}
+COL_MIN = 60
+
+
+def col_min(c):
+    return 160 if c == 0 else 96 if c == C_LAST else COL_MIN
 STATUS_RANK = {"online": 0, "unstable": 1, "offline": 2, "checking": 3, "off": 4}
 
 
@@ -511,7 +517,7 @@ class HomeTab(QWidget):
     """Aba "Conexões remotas": grupos, lista e painel lateral."""
 
     def eventFilter(self, obj, ev):
-        if obj is self.tree.viewport() and ev.type() == QEvent.Resize and not self._user_cols:
+        if obj is self.tree.viewport() and ev.type() == QEvent.Resize:
             self.fit_columns()
         if hasattr(self, "grid") and obj is self.grid.viewport() and ev.type() == QEvent.Resize:
             if self.grid_delegate.fit(ev.size().width() - 2 * self.grid.spacing() - 4):
@@ -594,19 +600,20 @@ class HomeTab(QWidget):
         self.tree.sortByColumn(0, Qt.AscendingOrder)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         h = self.tree.header()
-        # todas as colunas são ajustáveis com o mouse: a borda arrastada segue o mouse e a última coluna
-        # absorve a sobra (como no Dolphin). Antes o Nome esticava sozinho e "comia" o que as outras ganhavam.
+        # Colunas sempre cabem na lista (sem rolagem lateral) e todas são ajustáveis com o mouse: a borda
+        # arrastada segue o mouse e as colunas à direita cedem o espaço; a última fica com a sobra. Ao mudar
+        # o tamanho da janela, as larguras escolhidas são reescaladas na mesma proporção.
         h.setStretchLastSection(True)
         h.setSectionResizeMode(QHeaderView.Interactive)
         h.setSectionsMovable(False)  # arrastar perto da divisória trocava as colunas de lugar sem querer
-        h.setMinimumSectionSize(60)
+        h.setMinimumSectionSize(COL_MIN)
         h.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self._fitting = False
         saved = {int(k): int(v) for k, v in dict(page.settings["column_widths"]).items()
-                 if str(k).isdigit() and 0 <= int(k) < len(COLS)}
-        self._user_cols = bool(saved)
-        for i, wdt in ((0, 260), (1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
-            self.tree.setColumnWidth(i, max(60, saved.get(i, wdt)))
+                 if str(k).isdigit() and 0 <= int(k) < len(COLS) and int(v) > 0}
+        self._basis = saved or None  # larguras escolhidas pelo usuário (a proporção é mantida)
+        for i, wdt in COL_DEFAULT.items():
+            self.tree.setColumnWidth(i, wdt)
         self._cols_timer = QTimer(self)
         self._cols_timer.setSingleShot(True)
         self._cols_timer.setInterval(600)
@@ -620,7 +627,8 @@ class HomeTab(QWidget):
         for col in page.settings["hidden_columns"]:
             if 0 < col < len(COLS):
                 self.tree.setColumnHidden(col, True)
-        self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)  # colunas alargadas além da lista: rola
+        # as colunas são encaixadas na largura da lista; a rolagem só aparece se nem no mínimo couberem
+        self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.tree.setTextElideMode(Qt.ElideRight)
         self.badges = BadgeDelegate(self.tree)
         self.tree.setItemDelegateForColumn(C_STATUS, self.badges)
@@ -852,46 +860,94 @@ class HomeTab(QWidget):
         st = self.page.settings
         st["hidden_columns"] = [c for c in range(1, len(COLS)) if self.tree.isColumnHidden(c)]
         st.save()
-        if not self._user_cols:
-            self.fit_columns()
+        if self._basis is not None and on and i not in self._basis:
+            self._basis[i] = COL_DEFAULT[i]
+        self.fit_columns()
 
-    def fit_columns(self):
-        """Larguras automáticas: o Nome fica com o espaço que sobra das outras colunas visíveis."""
-        h = self.tree.header()
-        last = max((i for i in range(len(COLS)) if not self.tree.isColumnHidden(i)), default=0)
-        rest = sum(h.sectionSize(i) for i in range(1, len(COLS)) if not self.tree.isColumnHidden(i) and i != last)
-        lastw = 122 if last else 0
+    def _visible(self):
+        return [i for i in range(len(COLS)) if not self.tree.isColumnHidden(i)]
+
+    def _set_widths(self, widths):
+        vis = self._visible()
+        if vis:
+            # a última coluna estica para ocupar a sobra, mas o Qt nunca a encolhe abaixo do tamanho que ela
+            # já teve: fixa o mínimo dela para que ceda espaço quando as outras crescem
+            widths = dict(widths)
+            widths[vis[-1]] = col_min(vis[-1])
         self._fitting = True
         try:
-            self.tree.setColumnWidth(0, max(200, self.tree.viewport().width() - rest - lastw))
+            for i, w in widths.items():
+                if self.tree.header().sectionSize(i) != w:
+                    self.tree.setColumnWidth(i, w)
         finally:
             self._fitting = False
+
+    @staticmethod
+    def _squeeze(widths, order, need):
+        """Tira `need` px das colunas na ordem dada, sem passar do mínimo de cada uma. Devolve o que faltou."""
+        for c in order:
+            if need <= 0:
+                break
+            cut = min(need, widths[c] - col_min(c))
+            if cut > 0:
+                widths[c] -= cut
+                need -= cut
+        return need
+
+    def fit_columns(self):
+        """Encaixa as colunas na largura da lista: com larguras escolhidas, reescala na mesma proporção;
+        sem elas, o Nome fica com o espaço que sobra."""
+        vis = self._visible()
+        if len(vis) < 2:
+            return
+        cols, last = vis[:-1], vis[-1]
+        avail = self.tree.viewport().width()
+        if avail < 100:
+            return
+        h = self.tree.header()
+        if self._basis:
+            base = {c: self._basis.get(c, COL_DEFAULT[c]) for c in vis}
+            f = avail / max(1, sum(base.values()))
+            widths = {c: max(col_min(c), round(base[c] * f)) for c in cols}
+        else:
+            widths = {c: h.sectionSize(c) if c else 0 for c in cols}
+            for c in cols[1:]:
+                widths[c] = COL_DEFAULT[c]
+            widths[0] = max(col_min(0), avail - sum(widths[c] for c in cols[1:]) - COL_DEFAULT[last])
+        need = sum(widths.values()) + col_min(last) - avail
+        if need > 0:  # janela estreita: aperta da direita para a esquerda, o Nome por último
+            self._squeeze(widths, list(reversed(cols[1:])) + [0], need)
+        self._set_widths(widths)
 
     def _col_resized(self, i, old, new):
         if self._fitting or not self.tree.isVisible() or not self.tree.header().underMouse():
             return
-        self._user_cols = True
+        vis = self._visible()
+        if i not in vis or i == vis[-1]:
+            return
+        h = self.tree.header()
+        cols, last = vis[:-1], vis[-1]
+        widths = {c: h.sectionSize(c) for c in cols}
+        need = sum(widths.values()) + col_min(last) - self.tree.viewport().width()
+        if need > 0:
+            # a borda segue o mouse: as colunas à direita cedem espaço; sem espaço, a coluna para de crescer
+            left = self._squeeze(widths, list(reversed([c for c in cols if c > i])), need)
+            if left > 0:
+                widths[i] = max(col_min(i), widths[i] - left)
+            self._set_widths(widths)
+        self._basis = {c: h.sectionSize(c) for c in vis}
         self._cols_timer.start()
 
     def _save_cols(self):
-        h = self.tree.header()
-        last = max((i for i in range(len(COLS)) if not self.tree.isColumnHidden(i)), default=0)
         st = self.page.settings
-        st["column_widths"] = {str(i): h.sectionSize(i) for i in range(len(COLS))
-                               if i != last and not self.tree.isColumnHidden(i)}
+        st["column_widths"] = {str(c): w for c, w in (self._basis or {}).items()}
         st.save()
 
     def reset_columns(self):
         st = self.page.settings
         st["column_widths"] = {}
         st.save()
-        self._user_cols = False
-        self._fitting = True
-        try:
-            for i, wdt in ((1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
-                self.tree.setColumnWidth(i, wdt)
-        finally:
-            self._fitting = False
+        self._basis = None
         self.fit_columns()
 
     def mark_open(self, cid, state):
