@@ -511,7 +511,9 @@ class HomeTab(QWidget):
     """Aba "Conexões remotas": grupos, lista e painel lateral."""
 
     def eventFilter(self, obj, ev):
-        if obj is self.grid.viewport() and ev.type() == QEvent.Resize:
+        if obj is self.tree.viewport() and ev.type() == QEvent.Resize and not self._user_cols:
+            self.fit_columns()
+        if hasattr(self, "grid") and obj is self.grid.viewport() and ev.type() == QEvent.Resize:
             if self.grid_delegate.fit(ev.size().width() - 2 * self.grid.spacing() - 4):
                 d = self.grid_delegate
                 self.grid.setGridSize(QSize(d.w + 10, d.h + 10))
@@ -592,20 +594,33 @@ class HomeTab(QWidget):
         self.tree.sortByColumn(0, Qt.AscendingOrder)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         h = self.tree.header()
-        h.setStretchLastSection(False)
+        # todas as colunas são ajustáveis com o mouse: a borda arrastada segue o mouse e a última coluna
+        # absorve a sobra (como no Dolphin). Antes o Nome esticava sozinho e "comia" o que as outras ganhavam.
+        h.setStretchLastSection(True)
         h.setSectionResizeMode(QHeaderView.Interactive)
-        h.setSectionResizeMode(0, QHeaderView.Stretch)  # o nome ocupa a sobra: nada de rolagem lateral
+        h.setSectionsMovable(False)  # arrastar perto da divisória trocava as colunas de lugar sem querer
         h.setMinimumSectionSize(60)
         h.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        for i, wdt in ((1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
-            self.tree.setColumnWidth(i, wdt)
+        self._fitting = False
+        saved = {int(k): int(v) for k, v in dict(page.settings["column_widths"]).items()
+                 if str(k).isdigit() and 0 <= int(k) < len(COLS)}
+        self._user_cols = bool(saved)
+        for i, wdt in ((0, 260), (1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
+            self.tree.setColumnWidth(i, max(60, saved.get(i, wdt)))
+        self._cols_timer = QTimer(self)
+        self._cols_timer.setSingleShot(True)
+        self._cols_timer.setInterval(600)
+        self._cols_timer.timeout.connect(self._save_cols)
+        h.sectionResized.connect(self._col_resized)
+        h.sectionHandleDoubleClicked.connect(lambda i: self.tree.resizeColumnToContents(i))
+        self.tree.viewport().installEventFilter(self)
         # o protocolo já aparece no ícone do nome; dá para mostrar de volta pelo clique direito no cabeçalho
         h.setContextMenuPolicy(Qt.CustomContextMenu)
         h.customContextMenuRequested.connect(self._header_menu)
         for col in page.settings["hidden_columns"]:
             if 0 < col < len(COLS):
                 self.tree.setColumnHidden(col, True)
-        self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)  # colunas alargadas além da lista: rola
         self.tree.setTextElideMode(Qt.ElideRight)
         self.badges = BadgeDelegate(self.tree)
         self.tree.setItemDelegateForColumn(C_STATUS, self.badges)
@@ -828,6 +843,8 @@ class HomeTab(QWidget):
             a.setCheckable(True)
             a.setChecked(not self.tree.isColumnHidden(i))
             a.toggled.connect(lambda on, i=i: self._toggle_col(i, on))
+        m.addSeparator()
+        m.addAction(QIcon.fromTheme("view-refresh"), "Larguras automáticas das colunas", self.reset_columns)
         m.exec(self.tree.header().mapToGlobal(pos))
 
     def _toggle_col(self, i, on):
@@ -835,6 +852,47 @@ class HomeTab(QWidget):
         st = self.page.settings
         st["hidden_columns"] = [c for c in range(1, len(COLS)) if self.tree.isColumnHidden(c)]
         st.save()
+        if not self._user_cols:
+            self.fit_columns()
+
+    def fit_columns(self):
+        """Larguras automáticas: o Nome fica com o espaço que sobra das outras colunas visíveis."""
+        h = self.tree.header()
+        last = max((i for i in range(len(COLS)) if not self.tree.isColumnHidden(i)), default=0)
+        rest = sum(h.sectionSize(i) for i in range(1, len(COLS)) if not self.tree.isColumnHidden(i) and i != last)
+        lastw = 122 if last else 0
+        self._fitting = True
+        try:
+            self.tree.setColumnWidth(0, max(200, self.tree.viewport().width() - rest - lastw))
+        finally:
+            self._fitting = False
+
+    def _col_resized(self, i, old, new):
+        if self._fitting or not self.tree.isVisible() or not self.tree.header().underMouse():
+            return
+        self._user_cols = True
+        self._cols_timer.start()
+
+    def _save_cols(self):
+        h = self.tree.header()
+        last = max((i for i in range(len(COLS)) if not self.tree.isColumnHidden(i)), default=0)
+        st = self.page.settings
+        st["column_widths"] = {str(i): h.sectionSize(i) for i in range(len(COLS))
+                               if i != last and not self.tree.isColumnHidden(i)}
+        st.save()
+
+    def reset_columns(self):
+        st = self.page.settings
+        st["column_widths"] = {}
+        st.save()
+        self._user_cols = False
+        self._fitting = True
+        try:
+            for i, wdt in ((1, 100), (2, 72), (3, 84), (4, 132), (5, 130), (6, 92), (7, 122)):
+                self.tree.setColumnWidth(i, wdt)
+        finally:
+            self._fitting = False
+        self.fit_columns()
 
     def mark_open(self, cid, state):
         """Só atualiza o indicador de sessão aberta daquela linha."""

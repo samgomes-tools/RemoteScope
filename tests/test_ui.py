@@ -257,3 +257,31 @@ def test_keyboard_returns_to_session_on_app_activation(monkeypatch):
     S._activation(f, True)
     assert f.calls == []  # o teclado estava em outra parte do app e o mouse está fora da sessão
     app.processEvents()
+
+
+def test_connection_list_columns(tmp_path, monkeypatch):
+    """Colunas: a borda arrastada segue o mouse (a última coluna absorve a sobra), não trocam de lugar,
+    e as larguras escolhidas ficam salvas."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    app = _app()
+    from PySide6.QtWidgets import QHeaderView
+    from remotescope.ui.window import MainWindow
+    w = MainWindow(startup_checks=False)
+    w.resize(1400, 800)
+    w.show()
+    app.processEvents()
+    home = w.p_conn.home
+    h = home.tree.header()
+    assert not h.sectionsMovable() and h.stretchLastSection()
+    assert all(h.sectionResizeMode(i) == QHeaderView.Interactive for i in range(h.count()))
+    name0, srv0 = h.sectionSize(0), h.sectionSize(4)
+    assert name0 >= 200
+    home._user_cols = True  # o que o arrasto com o mouse faz
+    h.resizeSection(4, srv0 + 60)
+    assert h.sectionSize(0) == name0  # antes o Nome encolhia no lugar de a borda andar
+    home._save_cols()
+    assert w.settings["column_widths"]["4"] == srv0 + 60
+    home.reset_columns()
+    assert w.settings["column_widths"] == {} and h.sectionSize(4) == 132
+    w.close()

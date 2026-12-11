@@ -172,6 +172,9 @@ QTreeWidget#ConnList::item:hover {{ background: {hover}; }}
 QTreeWidget#ConnList::item:selected {{ background: {sel}; color: {T.TITLE}; }}
 QTreeWidget#ConnList QHeaderView::section {{ background: {T.BG}; color: {T.MUTED}; border: none;
     border-bottom: 1px solid {soft}; min-height: 30px; padding-left: 10px; font-size: 9pt; }}
+/* divisória discreta entre as colunas: mostra onde arrastar para mudar a largura */
+QTreeWidget#ConnList QHeaderView::section:!last {{ border-right: 1px solid {soft}; }}
+QTreeWidget#ConnList QHeaderView::section:hover {{ color: {T.TITLE}; }}
 QListWidget#ConnGrid {{ background: {T.BG}; }}
 
 /* painel da direita: cartões */
