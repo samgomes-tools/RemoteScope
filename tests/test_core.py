@@ -727,3 +727,14 @@ def test_secrets_search_and_clear_all(monkeypatch):
     monkeypatch.setattr(secrets, "_run", lambda args, inp=None, timeout=15: cleared.append(args[-1]) or R())
     assert secrets.clear_all("abc")
     assert cleared == ["abc", "abc:ssh", "abc:tunnel"]
+
+
+def test_session_window_ignores_qt_helper_windows(monkeypatch):
+    """Com o Muffin (Linux Mint) o Qt cria a "Qt NET_WM User Time Window" dentro da aba; a sessão é a janela do
+    FreeRDP, de outro programa, e não essa (senão o teclado ia para a janela do Qt e a sessão parava de digitar)."""
+    from remotescope.core import x11
+    monkeypatch.setattr(x11, "_rid_mask", 0x1FFFFF)
+    host, qt_helper, freerdp = 0x800011, 0x800013, 0xE00002
+    monkeypatch.setattr(x11, "children", lambda wid: [freerdp, qt_helper])
+    assert x11.same_client(host, qt_helper) and not x11.same_client(host, freerdp)
+    assert x11.foreign_children(host) == [freerdp]

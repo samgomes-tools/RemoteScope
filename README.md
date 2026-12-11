@@ -369,6 +369,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ## Histórico de versões
 
 ### 2.8.3
+- **Teclado depois de ajustar a resolução no Linux Mint (Cinnamon) e no GNOME:** com esses gerenciadores de janelas, o Qt cria uma janela auxiliar invisível dentro da aba da sessão. Depois de redimensionar, maximizar ou trocar a resolução (quando a sessão reconecta), o app confundia essa janela com a do FreeRDP e mandava o teclado para ela: a sessão parava de digitar. Agora o app só considera janelas de outro programa ao procurar a da sessão.
 - **Teclado ao sair e voltar para o app (KDE em Wayland):** ao voltar para o RemoteScope com o mouse fora da sessão (clicando na barra de tarefas, na barra de título ou na barra do app), o teclado ficava no app e a sessão "parava de digitar" até o mouse passar por cima dela. O aviso de janela ativada do Qt não chegava à sessão, e no XWayland o Qt nem percebia que o app estava ativo enquanto o teclado estava na sessão. Agora o app acompanha onde o teclado está pelo próprio X e devolve o teclado à sessão sempre que ele estava nela. Clicar num campo de texto do app continua levando o teclado para o campo.
 
 ### 2.8.2

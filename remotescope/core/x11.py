@@ -76,6 +76,47 @@ def children(wid):
     return out
 
 
+_rid_mask = None
+
+
+def _resource_mask():
+    """Máscara dos ids de recursos do X: os bits fora dela dizem de qual programa (conexão) é a janela."""
+    global _rid_mask
+    if _rid_mask is None:
+        _rid_mask = 0x1FFFFF  # padrão do Xorg e do XWayland
+        try:
+            xcb = ctypes.CDLL(ctypes.util.find_library("xcb") or "libxcb.so.1")
+            xcb.xcb_connect.restype = ctypes.c_void_p
+            xcb.xcb_connect.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+            xcb.xcb_get_setup.restype = ctypes.c_void_p
+            xcb.xcb_get_setup.argtypes = [ctypes.c_void_p]
+            xcb.xcb_connection_has_error.argtypes = xcb.xcb_disconnect.argtypes = [ctypes.c_void_p]
+            c = xcb.xcb_connect(None, None)
+            if c and not xcb.xcb_connection_has_error(c):
+                setup = xcb.xcb_get_setup(c)
+                # xcb_setup_t: status, pad, 3×u16, release (u32), resource_id_base (u32), resource_id_mask (u32)
+                m = ctypes.c_uint32.from_address(setup + 16).value
+                if m:
+                    _rid_mask = m
+            if c:
+                xcb.xcb_disconnect(c)
+        except (OSError, AttributeError, ValueError):
+            pass
+    return _rid_mask
+
+
+def same_client(a, b):
+    """As duas janelas são do mesmo programa?"""
+    m = _resource_mask()
+    return (int(a) & ~m) == (int(b) & ~m)
+
+
+def foreign_children(wid):
+    """Filhas de wid criadas por outro programa. O Qt põe janelas auxiliares próprias dentro de uma janela nativa
+    (ex.: "Qt NET_WM User Time Window" com Muffin/Mutter, do Linux Mint e do GNOME); elas não são a sessão."""
+    return [k for k in children(wid) if not same_client(k, wid)]
+
+
 def parent(wid):
     if not _load() or wid in (0, 1):
         return 0

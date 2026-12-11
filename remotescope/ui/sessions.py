@@ -1136,7 +1136,7 @@ class ProcessSession(Session):
         if not self.proc:
             self.poll.stop()
             return
-        kids = x11.children(self.host.wid())
+        kids = x11.foreign_children(self.host.wid())  # sem as janelas auxiliares do próprio Qt
         if kids:
             if self.child != kids[-1]:
                 self.child = kids[-1]
