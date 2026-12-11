@@ -760,3 +760,17 @@ def test_ssh_without_keys_asks_password(monkeypatch):
                         lambda self, **kw: (_ for _ in ()).throw(paramiko.SSHException("Error reading SSH protocol banner")))
     with pytest.raises(OSError):
         sshlib._client("h", 22, "u", "", "", "no", set())
+
+
+def test_ssh_config_alias(tmp_path, monkeypatch):
+    from remotescope.core import sshlib
+    (tmp_path / ".ssh").mkdir()
+    key = tmp_path / ".ssh" / "id_teste"
+    key.write_text("x")
+    (tmp_path / ".ssh" / "config").write_text(
+        f"Host meuservidor\n  HostName 10.1.2.3\n  Port 2200\n  User ana\n  IdentityFile {key}\n  ProxyJump pulo\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert sshlib.ssh_config("meuservidor", 22, "", "", "") == ("10.1.2.3", 2200, "ana", [str(key)], "pulo")
+    # o que foi preenchido na conexão vale mais que o config
+    assert sshlib.ssh_config("meuservidor", 2222, "bia", "/k", "j") == ("10.1.2.3", 2222, "bia", "/k", "j")
+    assert sshlib.ssh_config("outro", 22, "", "", "") == ("outro", 22, "", "", "")

@@ -83,7 +83,9 @@ def _client(host, port, user, key_file, password, hostkey_mode, trusted, sock=No
     c.set_missing_host_key_policy(_Policy(hostkey_mode, port, trusted))
     kw = dict(hostname=host, port=port, username=user or os.environ.get("USER") or None, timeout=timeout,
               banner_timeout=timeout, auth_timeout=timeout, sock=sock, allow_agent=True, look_for_keys=True)
-    if key_file:
+    if isinstance(key_file, list):
+        kw["key_filename"] = key_file  # IdentityFile do ~/.ssh/config (já conferidos)
+    elif key_file:
         kf = os.path.expanduser(key_file)
         if not os.path.isfile(kf):
             raise OSError(f"Chave privada não encontrada: {kf}. Confira o caminho em Editar.")
@@ -118,13 +120,37 @@ def _client(host, port, user, key_file, password, hostkey_mode, trusted, sock=No
     return c
 
 
+def ssh_config(host, port=22, user="", key_file="", jump=""):
+    """Aplica o ~/.ssh/config (o mesmo que o terminal SSH usa): apelido do servidor (HostName), Port, User,
+    IdentityFile e ProxyJump. O que foi preenchido na conexão vale mais. Devolve (host, porta, usuário, chave, salto)."""
+    path = os.path.expanduser("~/.ssh/config")
+    if not os.path.isfile(path):
+        return host, port, user, key_file, jump
+    try:
+        o = paramiko.SSHConfig.from_path(path).lookup(host)
+    except Exception:  # noqa: BLE001 — arquivo com sintaxe que o paramiko não entende: segue sem ele
+        return host, port, user, key_file, jump
+    if (not port or port == 22) and str(o.get("port", "")).isdigit():
+        port = int(o["port"])
+    user = user or o.get("user", "")
+    if not key_file:
+        keys = [k for k in (os.path.expanduser(k) for k in o.get("identityfile", [])) if os.path.isfile(k)]
+        key_file = keys or ""
+    pj = o.get("proxyjump", "")
+    if not jump and pj and pj.lower() != "none":
+        jump = pj.split(",")[0].strip()
+    return o.get("hostname", host) or host, port, user, key_file, jump
+
+
 def connect(host, port, user, key_file="", password="", hostkey_mode="ask", jump="", trusted=None):
     """Abre um SSHClient (passando pelo servidor intermediário, se houver). Retorna (cliente, jump_cliente)."""
     jc = None
     sock = None
+    host, port, user, key_file, jump = ssh_config(host, port, user, key_file, jump)
     if jump:
         _, jh, jp, ju = parse_address(jump, "SSH")
-        jc = _client(jh, jp or 22, ju or user, key_file, password, hostkey_mode, trusted)
+        jh, jp, ju, jk, _ = ssh_config(jh, jp or 22, ju, "", "")
+        jc = _client(jh, jp or 22, ju or user, key_file or jk, password, hostkey_mode, trusted)
         sock = jc.get_transport().open_channel("direct-tcpip", (host, port), ("127.0.0.1", 0))
     try:
         c = _client(host, port, user, key_file, password, hostkey_mode, trusted, sock=sock)

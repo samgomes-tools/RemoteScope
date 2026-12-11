@@ -196,7 +196,7 @@ class MainWindow(QMainWindow):
         pr = self.p_diag.problems()
         self.p_conn.home.set_problems(len(pr))
         if pr:
-            pill = (f"⚠ {len(pr)} pendência{'s' if len(pr) > 1 else ''}", "warn",
+            pill = (f"⚠ Falta {pr[0]}" if len(pr) == 1 else f"⚠ Faltam {len(pr)} componentes", "warn",
                     "Falta: " + ", ".join(pr) + ". Clique para ver o Diagnóstico.")
         else:
             n = self.p_conn.active_count()

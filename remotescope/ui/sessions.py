@@ -311,7 +311,6 @@ class Session(QWidget):
         self.ever_connected = False
         self.reconnects = 0
         self._rc_left = 0
-        self._rc_msg = ""
         self._rc_timer = QTimer(self)
         self._rc_timer.setInterval(1000)
         self._rc_timer.timeout.connect(self._rc_tick)
@@ -479,7 +478,6 @@ class Session(QWidget):
             return
         self.reconnects += 1
         self._rc_left = self.RC_DELAYS[min(self.reconnects - 1, len(self.RC_DELAYS) - 1)]
-        self._rc_msg = msg
         self.set_state("reconnecting", msg)
         self.status_page.elapsed.setText(self._rc_text())
         self.log.emit("warn", f"{self.proto} {self.conn.address()}: conexão perdida; tentativa {self.reconnects} "
@@ -1479,7 +1477,6 @@ class RDPSession(ProcessSession):
         self.launch_size = size
         self.disp_ok = False
         self._resized = False
-        self._snaps = []
         argv, stdin = rdp.build(self.conn, fr, self.password, size=size, parent=self.host.wid() if embed else None,
                                 settings=self.settings, scale=self.scale,
                                 smart_fallback=self.server_fixed() is not None,

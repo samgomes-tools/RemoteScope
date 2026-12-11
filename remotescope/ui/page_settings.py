@@ -6,7 +6,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout,
                                QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                               QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QScrollArea, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import theme
 from .kit import btn
@@ -161,7 +161,8 @@ class SettingsPage(QWidget):
         self.places = QCheckBox("Painel de lugares (esquerda)")
         self.info = QCheckBox("Painel de informações (direita)")
         self._checks("general", "Mostrar:", self.places, self.info)
-        self.anim = QCheckBox("Animações da interface (seguem a velocidade escolhida no Plasma)")
+        kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+        self.anim = QCheckBox("Animações da interface" + (" (seguem a velocidade escolhida no Plasma)" if kde else ""))
         self._checks("general", "Efeitos:", self.anim)
         self._sep("general")
         self.proto = self._combo([(p, p) for p in PROTOCOLS])

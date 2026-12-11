@@ -53,18 +53,6 @@ def _run(argv):
             pass
 
 
-def is_default():
-    """O RemoteScope já é o programa padrão dos arquivos .rdp?"""
-    if not shutil.which("xdg-mime"):
-        return False
-    try:
-        out = subprocess.run(["xdg-mime", "query", "default", "application/x-rdp"], capture_output=True,
-                             text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return out == DESKTOP
-
-
 def associate(icon_png=None):
     """Instala o atalho (menu de aplicativos) e torna o RemoteScope o padrão para .rdp, .remmina e rdp://.
     icon_png: bytes PNG do ícone. Devolve o caminho do atalho."""

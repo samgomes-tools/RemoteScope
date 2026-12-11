@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, Q
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QStackedWidget, QStyleOptionTab, QStylePainter, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QStyleOptionTab, QStylePainter, QTabBar, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import theme
 from .kit import ask, btn, message, vsep
@@ -39,6 +39,16 @@ def when(ts):
         return "ontem"
     return time.strftime("%d/%m/%Y", time.localtime(ts))
 
+
+
+def _tab_icon(s):
+    """Ícone da aba da sessão: o do protocolo (pasta para os arquivos/SFTP), apagado se caiu."""
+    return proto_icon("SFTP" if getattr(s, "proto", "") == "SFTP" else s.conn.protocol,
+                      dim=s.state in ("closed", "error"))
+
+
+def _tab_title(s):
+    return f"{s.conn.title()} — Arquivos" if getattr(s, "proto", "") == "SFTP" else s.conn.title()
 
 class SessionTabBar(QTabBar):
     """Barra das abas das sessões. A aba da lista de conexões fica escondida (volta-se a ela pelo botão
@@ -1331,7 +1341,7 @@ class FloatBar(QWidget):
         m.clear()
         cur = self.page.current_session()
         for s in self.page.sessions:
-            a = m.addAction(proto_icon(s.conn.protocol), s.conn.title())
+            a = m.addAction(_tab_icon(s), _tab_title(s))
             if s is cur:
                 f = a.font()
                 f.setBold(True)
@@ -1455,7 +1465,7 @@ class MosaicTab(QWidget):
         h.setContentsMargins(8, 2, 4, 2)
         h.setSpacing(4)
         ic = QLabel()
-        ic.setPixmap(proto_icon(s.conn.protocol).pixmap(16, 16))
+        ic.setPixmap(_tab_icon(s).pixmap(16, 16))
         h.addWidget(ic)
         name = QLabel(s.conn.title())
         name.setStyleSheet(f"color:{theme.TITLE}; font-weight:600;")
@@ -2081,9 +2091,8 @@ class ConnectionsPage(QWidget):
         s.auth_failed.connect(self._auth_failed)
         s.cert_prompt.connect(self._cert_prompt)
         s.hovered.connect(self._hovered)
-        title = ("📁 " if files else "  ") + c.title()
-        i = self.tabs.addTab(s, proto_icon(c.protocol), title)
-        self.tabs.setTabToolTip(i, f"{'SFTP' if files else c.protocol} · {c.address()}")
+        i = self.tabs.addTab(s, _tab_icon(s), _tab_title(s))
+        self.tabs.setTabToolTip(i, f"{s.proto} · {c.address()}")
         self.sessions.append(s)
         self.tabs.setCurrentIndex(i)
         # conectar primeiro; salvar "última conexão" e redesenhar a lista só depois, sem atrasar a sessão
@@ -2207,8 +2216,8 @@ class ConnectionsPage(QWidget):
             QTimer.singleShot(4000, lambda: s in self.sessions and self.capture_thumb(s))
         i = self.tabs.indexOf(s)
         if i >= 0:
-            self.tabs.setTabIcon(i, proto_icon(s.conn.protocol, dim=s.state in ("closed", "error")))
-            self.tabs.setTabText(i, s.conn.title())
+            self.tabs.setTabIcon(i, _tab_icon(s))
+            self.tabs.setTabText(i, _tab_title(s))
         if s.state in ("connected", "external") and s.password:
             if s.remember_request and self.store.is_saved(s.conn):
                 self._store_password(s.conn, s.password, True)
@@ -2316,9 +2325,8 @@ class ConnectionsPage(QWidget):
         self.tabs.removeTab(self.tabs.indexOf(mos))
         mos.deleteLater()
         for s in ss:
-            i = self.tabs.addTab(s, proto_icon(s.conn.protocol, dim=s.state in ("closed", "error")),
-                                 s.conn.title())
-            self.tabs.setTabToolTip(i, f"{s.conn.protocol} · {s.conn.address()}")
+            i = self.tabs.addTab(s, _tab_icon(s), _tab_title(s))
+            self.tabs.setTabToolTip(i, f"{s.proto} · {s.conn.address()}")
         if focus in ss:
             self.tabs.setCurrentWidget(focus)
             QTimer.singleShot(150, focus.focus_remote)
@@ -2439,7 +2447,7 @@ class ConnectionsPage(QWidget):
                 self.tabs.removeTab(self.tabs.indexOf(mos))
                 mos.deleteLater()
                 for x in rest:
-                    self.tabs.addTab(x, proto_icon(x.conn.protocol), x.conn.title())
+                    self.tabs.addTab(x, _tab_icon(x), _tab_title(x))
         s.hangup(silent=True)
         i = self.tabs.indexOf(s)
         if i >= 0:

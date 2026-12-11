@@ -909,8 +909,9 @@ class PasswordDialog(Dialog):
             return e
 
         self.user = self.domain = None
-        if conn.username or rdp:
-            self.user = field(conn.username, "nome de usuário", "user")
+        if conn.username or rdp or conn.protocol == "SSH":
+            local = os.environ.get("USER", "") if conn.protocol == "SSH" else ""
+            self.user = field(conn.username, f"vazio = {local}" if local else "nome de usuário", "user")
             form.addRow("Usuário", self.user)
         if rdp:
             self.domain = field(conn.domain, "opcional (ex.: EMPRESA)", "group")

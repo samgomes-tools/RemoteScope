@@ -84,11 +84,26 @@ def _draw_proto_pixmap(proto, size=54, dim=False):
     k = size / 24.0
     R = lambda x, y, w, h: QRectF(x * k, y * k, w * k, h * k)  # noqa: E731
     P = lambda x, y: QPointF(x * k, y * k)  # noqa: E731
-    col = QColor("#7b8794") if dim else QColor(PROTO_COLOR.get(proto, theme.ACCENT))
+    col = QColor("#7b8794") if dim else QColor(PROTO_COLOR.get("SSH" if proto == "SFTP" else proto, theme.ACCENT))
     screen = QColor("#0e1620")
     white = QColor("#ffffff")
     p.setPen(Qt.NoPen)
-    if proto == "SSH":
+    if proto == "SFTP":
+        # pasta (arquivos pelo SSH): aba, corpo e a frente um pouco mais clara
+        p.setBrush(col.darker(125))
+        path = QPainterPath(P(2, 6.5))
+        for x, y in ((2, 4.6), (3, 3.6), (9, 3.6), (11, 5.6), (21, 5.6), (22, 6.6), (22, 9), (2, 9)):
+            path.lineTo(P(x, y))
+        path.closeSubpath()
+        p.drawPath(path)
+        p.setBrush(col)
+        p.drawRoundedRect(R(2, 7.6, 20, 13.4), 1.8 * k, 1.8 * k)
+        pen = QPen(screen, max(1.0, 1.5 * k), Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        p.setPen(pen)
+        p.drawPolyline(QPolygonF([P(9, 12), P(12, 15), P(15, 12)]))
+        p.drawLine(P(12, 10), P(12, 15))
+        p.drawLine(P(8.5, 18), P(15.5, 18))
+    elif proto == "SSH":
         # janela de terminal: moldura colorida, barra de título e ">_" claro
         p.setBrush(col)
         p.drawRoundedRect(R(1.5, 3, 21, 18), 2.6 * k, 2.6 * k)
