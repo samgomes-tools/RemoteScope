@@ -866,7 +866,7 @@ class ConnectionDialog(Dialog):
 class PasswordDialog(Dialog):
     """Acesso à sessão: cabeçalho com a conexão, aviso (se houver) e Usuário / Domínio (RDP) / Senha."""
 
-    def __init__(self, parent, conn, reason=""):
+    def __init__(self, parent, conn, reason="", user_only=False):
         super().__init__(parent, f"Entrar em {conn.title()}", "", width=440)
         self.conn = conn
         self.setObjectName("LoginDialog")
@@ -910,8 +910,9 @@ class PasswordDialog(Dialog):
 
         self.user = self.domain = None
         if conn.username or rdp or conn.protocol == "SSH":
-            local = os.environ.get("USER", "") if conn.protocol == "SSH" else ""
-            self.user = field(conn.username, f"vazio = {local}" if local else "nome de usuário", "user")
+            local = os.environ.get("USER", "") if conn.protocol == "SSH" and not user_only else ""
+            self.user = field(conn.username, f"vazio = {local}" if local else
+                              "ex.: root, ubuntu, pi" if user_only else "nome de usuário", "user")
             form.addRow("Usuário", self.user)
         if rdp:
             self.domain = field(conn.domain, "opcional (ex.: EMPRESA)", "group")
@@ -934,7 +935,16 @@ class PasswordDialog(Dialog):
         self.body.addWidget(self.remember)
 
         self.add_button("Cancelar", "cancel", self.reject)
-        self.add_button("Conectar", "green", self.accept).setDefault(True)
+        ok = self.add_button("Conectar", "green", self.accept)
+        ok.setDefault(True)
+        if user_only:
+            # SSH sem usuário: só o usuário aqui (a senha o terminal pede); fica guardado na conexão
+            form.setRowVisible(self.pw, False)
+            self.remember.setVisible(False)
+            self.user.textChanged.connect(lambda t: ok.setEnabled(bool(t.strip())))
+            ok.setEnabled(bool(self.user.text().strip()))
+            self.user.setFocus()
+            return
         (self.pw if not self.user or self.user.text() else self.user).setFocus()
 
     def _split_user(self):
@@ -953,6 +963,16 @@ class PasswordDialog(Dialog):
         show = self.pw.echoMode() == QLineEdit.Password
         self.pw.setEchoMode(QLineEdit.Normal if show else QLineEdit.Password)
         self._eye.setToolTip("Esconder a senha" if show else "Mostrar a senha")
+
+
+def ask_ssh_user(parent, conn):
+    """SSH sem usuário: pergunta com qual usuário entrar (sem ele o ssh usa o nome deste computador e o servidor
+    recusa a senha). Devolve o usuário ou None se cancelou."""
+    d = PasswordDialog(parent, conn, "Informe o usuário do servidor SSH. Ele fica guardado nesta conexão.",
+                       user_only=True)
+    if d.exec() != QDialog.Accepted:
+        return None
+    return d.user.text().strip() or None
 
 
 def ask_password(parent, conn, reason=""):

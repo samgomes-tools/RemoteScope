@@ -2119,6 +2119,15 @@ class ConnectionsPage(QWidget):
             if not ok:
                 self.log.emit("warn", f"Não foi possível guardar a senha no chaveiro: {err or 'erro desconhecido'}")
 
+    @staticmethod
+    def _ssh_config_user(c):
+        """Usuário que o ~/.ssh/config define para este servidor (Host … User …), se houver."""
+        try:
+            from ..core import sshlib
+            return sshlib.ssh_config(c.host, c.real_port(), "", "", "")[2]
+        except Exception:  # noqa: BLE001
+            return ""
+
     def _password_for(self, c):
         if c.id in self._pw_cache:
             return self._pw_cache[c.id]
@@ -2202,6 +2211,18 @@ class ConnectionsPage(QWidget):
                    "que não está instalado.", yes="Abrir diagnóstico", kind="warn"):
                 self.window().go("diag")
             return None
+        if c.protocol == "SSH" and not c.username.strip() and not self._ssh_config_user(c):
+            # sem usuário o ssh entra com o nome deste computador e o servidor recusa toda senha
+            from .dialogs import ask_ssh_user
+            user = ask_ssh_user(self.window(), c)
+            if not user:
+                return None
+            c.username = user
+            if self.store.is_saved(c):
+                self.store.update(c)
+            else:
+                self.store.save()
+            self.reload()
         pw, remember = "", False
         if not files:
             pw = self._password_for(c)

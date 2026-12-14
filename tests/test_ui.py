@@ -305,3 +305,34 @@ def test_connection_list_columns(tmp_path, monkeypatch):
     home.reset_columns()
     assert w.settings["column_widths"] == {} and abs(total() - t.viewport().width()) <= 1
     w.close()
+
+
+def test_ssh_without_user_asks_user(tmp_path, monkeypatch):
+    """SSH sem usuário: pergunta antes de abrir (senão o ssh usa o nome deste computador e toda senha falha)
+    e guarda o usuário na conexão; cancelar não abre nada."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _app()
+    from remotescope.core.profiles import Connection
+    from remotescope.ui import dialogs, sessions
+    from remotescope.ui.window import MainWindow
+    w = MainWindow(startup_checks=False)
+    pc = w.p_conn
+    pc.env.ssh = pc.env.ssh or {"path": "/usr/bin/ssh", "version": "9"}
+    c = Connection(name="S", protocol="SSH", host="10.9.9.9")
+    w.store.add(c)
+    asked = []
+    monkeypatch.setattr(dialogs, "ask_ssh_user", lambda p, conn: asked.append(conn.id) or None)
+    assert pc.open(c) is None and asked == [c.id] and c.username == ""
+    opened = []
+    monkeypatch.setattr(dialogs, "ask_ssh_user", lambda p, conn: "pi")
+    monkeypatch.setattr(sessions, "make_session", lambda *a, **k: opened.append(a[0]) or (_ for _ in ()).throw(
+        RuntimeError("parou aqui")))
+    import pytest
+    from remotescope.ui import page_connections
+    monkeypatch.setattr(page_connections, "make_session", sessions.make_session)
+    with pytest.raises(RuntimeError):
+        pc.open(c)
+    assert opened and opened[0].username == "pi" and w.store.get(c.id).username == "pi"
+    w.close()
