@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.5-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.6-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -201,11 +201,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.8.5-x86_64.AppImage
+chmod +x RemoteScope-2.8.6-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.5-x86_64.AppImage
+./RemoteScope-2.8.6-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -368,7 +368,7 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 
 ## Histórico de versões
 
-### 2.8.5
+### 2.8.6
 - **Teclado depois de ajustar a resolução no Linux Mint (Cinnamon) e no GNOME:** com esses gerenciadores de janelas, o Qt cria uma janela auxiliar invisível dentro da aba da sessão. Depois de redimensionar, maximizar ou trocar a resolução (quando a sessão reconecta), o app confundia essa janela com a do FreeRDP e mandava o teclado para ela: a sessão parava de digitar. Agora o app só considera janelas de outro programa ao procurar a da sessão.
 - **Arquivos (SFTP) não conectava:** sem chave SSH e sem senha guardada, a conexão falhava com "No authentication methods available" em vez de pedir a senha. Agora o app pede a senha (e oferece guardá-la no chaveiro).
 - **Terminal SSH não acompanhava a janela no Linux Mint:** era a mesma janela auxiliar do Qt do item acima; o terminal agora muda de linhas e colunas junto com a aba.
