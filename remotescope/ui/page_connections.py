@@ -325,8 +325,12 @@ class SidePanel(QWidget):
             return
         self.thumb.setPixmap(pm if pm is not None else self._placeholder(c))
         self.title.setText(c.title())
-        self.sub.setText(("★ Favorita · " if c.favorite else "") + (c.group or "Sem grupo") +
-                         ("" if saved else " · conexão rápida (não salva)"))
+        found = getattr(c, "_found", None)
+        if found is not None:
+            self.sub.setText(f"Encontrado na rede · {c.host}" + (f" · {found.software()}" if found.banner else ""))
+        else:
+            self.sub.setText(("★ Favorita · " if c.favorite else "") + (c.group or "Sem grupo") +
+                             ("" if saved else " · conexão rápida (não salva)"))
         self.b_fav.setText("Desfavoritar" if c.favorite else "Favoritar")
         kv = self.kv
         kv.set("Protocolo", c.protocol, PROTO_COLOR[c.protocol])
@@ -368,7 +372,7 @@ class SidePanel(QWidget):
     def show_status(self, c):
         if c is None:
             return
-        st = self.page.monitor.get(c.id) if c.monitor else None
+        st = _found_status(c) or (self.page.monitor.get(c.id) if c.monitor else None)
         if st is None:
             text, color, extra, tip = ("Não verificado" if not c.monitor else "Verificando…"), theme.MUTED, "", ""
         else:
@@ -419,7 +423,19 @@ class PlaceDelegate(QStyledItemDelegate):
         p.restore()
 
 
+def _found_status(c):
+    """Conexão encontrada na rede: status "online" com o tempo de resposta medido na busca."""
+    f = getattr(c, "_found", None)
+    if f is None:
+        return None
+    from types import SimpleNamespace
+    return SimpleNamespace(state=monitor.ONLINE, last=f.ms, hist=[], via_tunnel=False, loss=lambda: 0)
+
+
 def _status_of(page, c):
+    fs = _found_status(c)
+    if fs is not None:
+        return fs.state, fs
     if not c.monitor:
         return "off", None
     st = page.monitor.get(c.id)
@@ -585,6 +601,24 @@ class HomeTab(QWidget):
         self.count.setObjectName("Muted")
         hl.addWidget(self.count, 0, Qt.AlignVCenter)
         hl.addStretch(1)
+        # abas da lista: as salvas (padrão ao abrir) e as encontradas na rede, separadas para não poluir
+        self.mode = "saved"
+        self.b_rescan = tool("Procurar de novo", page.discover, "Procurar de novo na rede local", ico="refresh")
+        self.b_rescan.setVisible(False)
+        hl.addWidget(self.b_rescan)
+        self.mode_box = QWidget()
+        self.mode_box.setObjectName("ModeTabs")
+        mb = QHBoxLayout(self.mode_box)
+        mb.setContentsMargins(0, 0, 0, 0)
+        mb.setSpacing(2)
+        self.b_saved = tool("Salvas", lambda: self.set_mode("saved"), "Conexões salvas e recentes", True, ico="all")
+        self.b_net = tool("Na rede", lambda: self.set_mode("net"),
+                          "Computadores com SSH, RDP ou VNC encontrados na rede local", True, ico="network")
+        self.b_saved.setChecked(True)
+        mb.addWidget(self.b_saved)
+        mb.addWidget(self.b_net)
+        hl.addWidget(self.mode_box)
+        self.mode_box.setVisible(page.settings["discovery"])
         ml.addWidget(head)
         from .motion import FadeStack
         self.stack = FadeStack(slide=0)
@@ -662,6 +696,24 @@ class HomeTab(QWidget):
         from PySide6.QtGui import QKeySequence, QShortcut
         QShortcut(QKeySequence.Delete, self.grid, page.delete_selected, context=Qt.WidgetShortcut)
         self.stack.addWidget(self.grid)
+        self.net_empty = QWidget()
+        nl = QVBoxLayout(self.net_empty)
+        nl.addStretch(1)
+        nic = QLabel()
+        nic.setPixmap(icons.icon("network").pixmap(72, 72))
+        nic.setAlignment(Qt.AlignCenter)
+        nl.addWidget(nic)
+        self.net_title = QLabel("Procurando na rede…")
+        self.net_title.setObjectName("ListTitle")
+        self.net_title.setAlignment(Qt.AlignCenter)
+        nl.addWidget(self.net_title)
+        self.net_sub = QLabel("")
+        self.net_sub.setObjectName("Muted")
+        self.net_sub.setAlignment(Qt.AlignCenter)
+        self.net_sub.setWordWrap(True)
+        nl.addWidget(self.net_sub)
+        nl.addStretch(2)
+        self.stack.addWidget(self.net_empty)
         self.view = page.settings["view_mode"] if page.settings["view_mode"] in ("icons", "details") else "details"
         self.empty = QWidget()
         el = QVBoxLayout(self.empty)
@@ -726,6 +778,8 @@ class HomeTab(QWidget):
         if key in self.pages:
             self.center.setCurrentWidget(self.pages[key])
             self.side.setVisible(False)
+            # Configurações em tela cheia: só o menu delas à esquerda (volta pelo "Voltar" da barra)
+            self.left.setVisible(key != "settings" and self.page.settings["places_panel"])
             self.groups.blockSignals(True)
             self.groups.clearSelection()
             self.groups.setCurrentRow(-1)
@@ -735,6 +789,7 @@ class HomeTab(QWidget):
             self.page_shown.emit(key)
         else:
             self.tools.clearSelection()
+            self.left.setVisible(self.page.settings["places_panel"])
             self.center.setCurrentWidget(self.listpage)
             self.side.setVisible(self.page.settings["info_panel"])
             if self.groups.currentRow() < 0:
@@ -753,7 +808,40 @@ class HomeTab(QWidget):
         it = self.groups.currentItem()
         if it is not None and it.data(Qt.UserRole):
             self._list_key = it.data(Qt.UserRole)
+        if self.mode != "saved":
+            self.set_mode("saved")
+            return
         self.refill()
+
+    def set_mode(self, mode):
+        """Aba da lista: "saved" (salvas, o padrão) ou "net" (encontradas na rede)."""
+        if mode == "net" and not self.page.settings["discovery"]:
+            mode = "saved"
+        self.b_saved.setChecked(mode == "saved")
+        self.b_net.setChecked(mode == "net")
+        self.b_rescan.setVisible(mode == "net")
+        if mode == self.mode:
+            return
+        self.mode = mode
+        # na aba "Na rede" a lateral fica sem seleção (clicar num lugar volta para as salvas) e somem as
+        # colunas que lá ficariam vazias (usuário, grupo, última conexão)
+        for col in (5, 6, C_LAST):
+            self.tree.setColumnHidden(col, mode == "net" or col in self.page.settings["hidden_columns"])
+        self.groups.blockSignals(True)
+        if mode == "net":
+            self.groups.setCurrentRow(-1)
+        else:
+            self.select_place(getattr(self, "_list_key", ("all", None)))
+        self.groups.blockSignals(False)
+        if mode == "net":
+            self.page.discover(stale_only=True)
+        self.fit_columns()
+        self.refill()
+
+    def set_net_count(self, n, busy=False):
+        self.b_net.setText(f"Na rede ({n})" if n else "Na rede")
+        self.b_rescan.setEnabled(not busy)
+        self.b_rescan.setText("Procurando…" if busy else "Procurar de novo")
 
     def set_problems(self, n):
         it = self.tools.item(0)
@@ -761,7 +849,7 @@ class HomeTab(QWidget):
         it.setIcon(QIcon.fromTheme("dialog-warning") if n else icons.icon("diag"))
 
     def toggle_places(self, on):
-        self.left.setVisible(on)
+        self.left.setVisible(on and self.current_page() != "settings")
 
     def toggle_info(self, on):
         self.side.setVisible(on and self.center.currentWidget() is self.listpage)
@@ -780,6 +868,20 @@ class HomeTab(QWidget):
 
     def _show_list_widget(self):
         st = self.page.store
+        if self.mode == "net":
+            if not st.discovered:
+                busy = self.page.discovering
+                self.net_title.setText("Procurando na rede…" if busy else "Nenhum computador encontrado")
+                nets = ", ".join(str(n) for _, _, n in getattr(self.page, "_nets", []))
+                self.net_sub.setText(
+                    ("Testando SSH, RDP e VNC nos computadores de " + nets if nets else
+                     "Testando SSH, RDP e VNC nos computadores da rede local") + "." if busy else
+                    "Nenhum computador da rede local" + (f" ({nets})" if nets else "") +
+                    " respondeu em SSH (22), RDP (3389) ou VNC (5900/5901). Os que já estão salvos não aparecem aqui.")
+                self.stack.setCurrentWidget(self.net_empty)
+            else:
+                self.stack.setCurrentWidget(self.grid if self.view == "icons" else self.tree)
+            return
         if not st.items and not st.recent:
             self.stack.setCurrentWidget(self.empty)
         else:
@@ -935,7 +1037,7 @@ class HomeTab(QWidget):
             if left > 0:
                 widths[i] = max(col_min(i), widths[i] - left)
             self._set_widths(widths)
-        self._basis = {c: h.sectionSize(c) for c in vis}
+        self._basis = {**(self._basis or {}), **{c: h.sectionSize(c) for c in vis}}
         self._cols_timer.start()
 
     def _save_cols(self):
@@ -983,6 +1085,15 @@ class HomeTab(QWidget):
         return items
 
     def set_status(self, it, c):
+        fs = _found_status(c)
+        if fs is not None:
+            it.setData(C_STATUS, Qt.UserRole, fs.state)
+            it.setText(C_STATUS, "Na rede")
+            it.setText(C_RESP, monitor.fmt_ms(fs.last))
+            it.setForeground(C_RESP, theme_color(monitor.COLOR[fs.state]))
+            it.keys[C_STATUS] = STATUS_RANK[fs.state]
+            it.keys[C_RESP] = fs.last
+            return
         if not c.monitor:
             it.setData(C_STATUS, Qt.UserRole, "off")
             it.setText(C_STATUS, "Não verificar")
@@ -1029,8 +1140,11 @@ class HomeTab(QWidget):
         cur = self.page.selected()
         select_id = select_id or (cur.id if cur else None)
         key = (self.groups.currentItem().data(Qt.UserRole) if self.groups.currentItem() else None) or \
-            getattr(self, "_list_key", ("all", None))
-        if key[0] == "recent":
+            getattr(self, "_list_key", ("all", None))  # na aba "Na rede" a lateral fica sem seleção
+        net = self.mode == "net"
+        if net:
+            items = list(st.discovered)
+        elif key[0] == "recent":
             items = self._recent_list()
         else:
             items = list(st.items)
@@ -1041,8 +1155,14 @@ class HomeTab(QWidget):
             elif key[0] == "group":
                 items = [c for c in items if c.group == key[1]]
         titles = {"all": "Todas as conexões", "fav": "Favoritas", "recent": "Recentes"}
-        self.heading.setText(titles.get(key[0]) or (f"Grupo {key[1]}" if key[0] == "group" else f"Conexões {key[1]}"))
-        self.count.setText(f"{len(items)} {'conexão' if len(items) == 1 else 'conexões'}")
+        if net:
+            self.heading.setText("Encontradas na rede")
+            self.count.setText("procurando…" if self.page.discovering else
+                               f"{len(items)} {'serviço' if len(items) == 1 else 'serviços'}")
+        else:
+            self.heading.setText(titles.get(key[0]) or
+                                 (f"Grupo {key[1]}" if key[0] == "group" else f"Conexões {key[1]}"))
+            self.count.setText(f"{len(items)} {'conexão' if len(items) == 1 else 'conexões'}")
         self.tree.setSortingEnabled(False)
         self.tree.setUpdatesEnabled(False)
         self.tree.clear()
@@ -1063,7 +1183,11 @@ class HomeTab(QWidget):
             it.setData(0, Qt.UserRole, c.id)
             it.setForeground(C_PROTO, theme_color(PROTO_COLOR[c.protocol]))
             tip = thumbs.tooltip(c.id)
-            if c.id not in saved_ids:
+            found = getattr(c, "_found", None)
+            if found is not None:
+                it.setText(C_LAST, "—")
+                tip = f"Encontrado na rede: {c.protocol} em {c.address()}" + (f"<br>{found.software()}" if found.banner else "")
+            elif c.id not in saved_ids:
                 it.setForeground(0, theme_color(theme.MUTED))
                 tip = "Conexão rápida (não salva)" + (("<br>" + tip) if tip else "")
             if tip:
@@ -1077,7 +1201,7 @@ class HomeTab(QWidget):
                 target = it
         self.tree.addTopLevelItems(rows)
         self.tree.setUpdatesEnabled(True)
-        if key[0] == "recent":
+        if key[0] == "recent" and not net:
             for i in range(self.tree.topLevelItemCount()):
                 self.tree.topLevelItem(i).fav = False
             self.tree.setSortingEnabled(True)
@@ -1664,6 +1788,7 @@ class ConnectionsPage(QWidget):
     log = Signal(str, str)
     session_failed = Signal(str, str)   # conexão, mensagem
     fullscreen_changed = Signal(bool)
+    _discovered = Signal(object, object)  # [Found], redes testadas (vem da thread da busca)
 
     def __init__(self, store, settings, env):
         super().__init__()
@@ -1675,6 +1800,14 @@ class ConnectionsPage(QWidget):
         self.mosaic_current = None
         self.monitor = monitor.Monitor(settings["monitor_interval"], settings["monitor_enabled"])
         self.monitor.changed.connect(self._monitor_changed)
+        # descoberta na rede (aba "Na rede"): roda numa thread ao abrir o app e quando pedida
+        self.discovering = False
+        self._disc_at = 0.0
+        self._nets = []
+        self._disc_on = settings["discovery"]
+        self._discovered.connect(self._on_discovered)
+        if settings["discovery"]:
+            QTimer.singleShot(2500, self.discover)
         self._copy = None
         self._copy_dlg = None
         self.copy_monitor = CopyMonitor(self._rdp_pids, self)
@@ -1885,7 +2018,82 @@ class ConnectionsPage(QWidget):
         self.window().import_files()
 
     # ------------------------------------------------------------ lista
+    # ------------------------------------------------------------ descoberta na rede
+    DISC_STALE = 300  # segundos: ao abrir a aba "Na rede", procura de novo se a última busca é mais antiga
+
+    def discover(self, stale_only=False):
+        if not self.settings["discovery"] or self.discovering:
+            return
+        if stale_only and self._disc_at and time.time() - self._disc_at < self.DISC_STALE:
+            return
+        import threading
+        from ..core import discovery
+        self.discovering = True
+        self.home.set_net_count(len(self.store.discovered), busy=True)
+        if self.home.mode == "net":
+            self.home.refill()
+
+        def run():
+            nets, found = [], []
+            try:
+                nets = discovery.local_networks()
+                found = discovery.scan(nets)
+            except Exception as e:  # noqa: BLE001
+                self.log.emit("warn", f"Busca na rede falhou: {e}")
+            self._discovered.emit(found, nets)
+        threading.Thread(target=run, daemon=True, name="descoberta").start()
+
+    def _on_discovered(self, found, nets):
+        self.discovering = False
+        self._disc_at = time.time()
+        self._nets = nets
+        if not self.settings["discovery"]:  # desligada enquanto procurava
+            self.store.discovered = []
+            return
+        self.store.discovered = self.discovered_connections(found)
+        self.home.set_net_count(len(self.store.discovered))
+        if self.home.mode == "net":
+            self.home.refill()
+        if found:
+            self.log.emit("info", f"Busca na rede: {len(self.store.discovered)} serviço(s) novo(s) em "
+                                  f"{', '.join(str(n) for _, _, n in nets)}")
+
+    def discovered_connections(self, found):
+        """Connection (não salva) para cada serviço encontrado, sem os que já estão salvos ou nos recentes.
+        Reaproveita a conexão anterior do mesmo endereço (guarda o usuário digitado nela)."""
+        from ..core.discovery import DEFAULT_PORT
+        known = {(c.protocol, c.host.lower(), c.real_port()) for c in self.store.items + self.store.recent}
+        old = {c.id: c for c in self.store.discovered}
+        out = []
+        for f in found:
+            names = {f.host.lower(), f.name.lower()} - {""}
+            if any((f.protocol, n, f.port) in known for n in names):
+                continue
+            cid = f"net-{f.host}-{f.port}"
+            c = old.get(cid) or Connection(id=cid, protocol=f.protocol, host=f.host,
+                                           port=0 if DEFAULT_PORT.get(f.protocol) == f.port else f.port)
+            c.name = f.name or f.host
+            c.monitor = False
+            c._found = f
+            out.append(c)
+        return out
+
+    def set_discovery(self, on):
+        """Liga ou desliga a descoberta (Configurações)."""
+        if on == self._disc_on:
+            return
+        self._disc_on = on
+        self.home.mode_box.setVisible(on)
+        if on:
+            self.discover()
+        else:
+            self.store.discovered = []
+            self.home.set_net_count(0)
+            if self.home.mode == "net":
+                self.home.set_mode("saved")
+
     def reload(self):
+        self.home.set_net_count(len(self.store.discovered), busy=self.discovering)
         self.home.fill_groups()
         self.home.refill()
         self.monitor.set_connections(self.store.items + self.store.recent)
@@ -2036,8 +2244,14 @@ class ConnectionsPage(QWidget):
             if d.exec():
                 nc, pw, save = d.result_values()
                 self.store.add(nc)
+                # salva a partir da aba "Na rede": sai de lá (agora está nas salvas)
+                self.store.discovered = [x for x in self.store.discovered if x.id != c.id]
+                self.home.set_net_count(len(self.store.discovered))
                 self._store_password(nc, pw, save)
                 self.home.fill_groups()
+                if self.home.mode == "net":
+                    self.home.mode = "saved"
+                    self.home.set_mode("saved")
                 self.home.refill(nc.id)
 
     def delete_selected(self):
@@ -2048,6 +2262,7 @@ class ConnectionsPage(QWidget):
         if not ask(self.window(), "Excluir conexão",
                    f"Excluir \"{c.title()}\" ({c.protocol} {c.address()})?",
                    details="A senha guardada no chaveiro também será apagada." if saved else
+                   "Ela sai da lista da rede até a próxima busca." if getattr(c, "_found", None) else
                    "Ela sai da lista de recentes.",
                    yes="Excluir", yes_kind="danger", kind="error"):
             return

@@ -258,6 +258,7 @@ class MainWindow(QMainWindow):
             home.set_view(st["view_mode"])
         home.toggle_places(st["places_panel"])
         home.toggle_info(st["info_panel"])
+        self.p_conn.set_discovery(st["discovery"])
         m = self.p_conn.monitor
         m.interval = self.settings["monitor_interval"]
         m.enabled = self.settings["monitor_enabled"]

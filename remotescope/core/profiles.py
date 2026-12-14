@@ -183,6 +183,7 @@ class Store:
         self.path = path or os.path.join(paths.config_dir(), "connections.json")
         self.items = []
         self.recent = []  # conexões rápidas (não salvas)
+        self.discovered = []  # encontradas na rede local (só na memória; nunca vão para o arquivo)
         self.load()
 
     def load(self):
@@ -209,7 +210,7 @@ class Store:
         os.replace(tmp, self.path)
 
     def get(self, cid):
-        return next((c for c in self.items + self.recent if c.id == cid), None)
+        return next((c for c in self.items + self.recent + self.discovered if c.id == cid), None)
 
     def is_saved(self, c):
         cid = c.id
@@ -233,12 +234,14 @@ class Store:
     def remove(self, c):
         self.items = [x for x in self.items if x.id != c.id]
         self.recent = [x for x in self.recent if x.id != c.id]
+        self.discovered = [x for x in self.discovered if x.id != c.id]
         self.save()
 
     def touch(self, c):
         c.last_used = time.time()
         c.use_count += 1
         if not self.is_saved(c):
+            self.discovered = [x for x in self.discovered if x.id != c.id]  # usada: vira recente
             self.recent = [r for r in self.recent
                            if r.id != c.id and not (r.protocol == c.protocol and r.address() == c.address()
                                                     and r.username == c.username)]

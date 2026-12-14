@@ -19,7 +19,7 @@ from ..core.settings import DEFAULTS
 CATEGORIES = [
     ("general", "Geral", "preferences-system-windows", "Início, exibição e conexão rápida"),
     ("sessions", "Sessões", "video-display", "Abas, teclado, escala e reconexão"),
-    ("status", "Status e miniaturas", "network-wired", "Verificação em segundo plano"),
+    ("status", "Status e rede", "network-wired", "Verificação em segundo plano, miniaturas e busca na rede local"),
     ("security", "Senhas e segurança", "security-high", "Chaveiro e certificados"),
     ("files", "Capturas e terminal", "utilities-terminal", "Pastas e programas externos"),
     ("data", "Importar e exportar", "document-import", "Remmina, arquivos .rdp e backup das conexões"),
@@ -204,6 +204,10 @@ class SettingsPage(QWidget):
         self._sep("status")
         self.thumbs = QCheckBox("Guardar uma miniatura da última imagem de cada sessão")
         self._checks("status", "Miniaturas:", self.thumbs)
+        self.disc = QCheckBox("Procurar computadores com SSH, RDP ou VNC na rede local (aba \u201cNa rede\u201d)")
+        self.disc.setToolTip("Testa as portas 22, 3389, 5900 e 5901 dos computadores da rede deste computador "
+                             "ao abrir o app e quando você pede. Desligado, a aba \u201cNa rede\u201d some.")
+        self._checks("status", "Descoberta:", self.disc)
 
         # Segurança
         self.remember = QCheckBox("Guardar senhas no chaveiro do sistema (KWallet / GNOME Keyring)")
@@ -509,6 +513,7 @@ class SettingsPage(QWidget):
         self.interval.setEnabled(s["monitor_enabled"])
         self._set(self.interval, s["monitor_interval"])
         self.thumbs.setChecked(s["thumbnails"])
+        self.disc.setChecked(s["discovery"])
         self.xw.setChecked(s["force_xwayland"])
         self.grab.setChecked(s["keyboard_grab_default"])
         self.scale.setChecked(s["scale_default"])
@@ -588,7 +593,7 @@ class SettingsPage(QWidget):
             "auto_reconnect": self.autorc.isChecked(), "default_protocol": self.proto.currentData(),
             "rdp_ignore_cert": self.cert.isChecked(), "remember_passwords": self.remember.isChecked(),
             "screenshot_dir": self.shots.text().strip(), "terminal": self.term.currentData(),
-            "check_updates": self.upd.isChecked(),
+            "check_updates": self.upd.isChecked(), "discovery": self.disc.isChecked(),
         }
 
     def _values_of(self, s):

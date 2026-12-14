@@ -336,3 +336,49 @@ def test_ssh_without_user_asks_user(tmp_path, monkeypatch):
         pc.open(c)
     assert opened and opened[0].username == "pi" and w.store.get(c.id).username == "pi"
     w.close()
+
+
+def test_discovery_tab_and_setting(tmp_path, monkeypatch):
+    """Aba "Na rede": separada das salvas (que são o padrão), sem os já salvos; a configuração liga/desliga;
+    as Configurações abrem sem a lateral de conexões."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    app = _app()
+    from remotescope.core import discovery
+    from remotescope.core.profiles import Connection
+    from remotescope.ui.window import MainWindow
+    w = MainWindow(startup_checks=False)
+    w.show()
+    pc, home = w.p_conn, w.p_conn.home
+    w.store.add(Connection(name="Já salvo", protocol="SSH", host="10.0.0.5"))
+    found = [discovery.Found("10.0.0.5", 22, "SSH", 1.0), discovery.Found("10.0.0.7", 3389, "RDP", 2.0, "PC-7"),
+             discovery.Found("10.0.0.8", 5901, "VNC", 3.0, "", "")]
+    pc._on_discovered(found, [])
+    assert home.mode == "saved" and home.mode_box.isVisibleTo(w)
+    assert [c.title() for c in w.store.discovered] == ["PC-7", "10.0.0.8"]
+    assert w.store.discovered[0].port == 0 and w.store.discovered[1].port == 5901
+    pc.reload()
+    assert home.tree.topLevelItemCount() == 1  # só a salva
+    monkeypatch.setattr(pc, "discover", lambda stale_only=False: None)
+    home.set_mode("net")
+    assert home.tree.topLevelItemCount() == 2 and home.tree.isColumnHidden(5)
+    assert home.tree.topLevelItem(0).text(1) == "Na rede"
+    home.select_place(("fav", None))  # clicar na lateral volta para as salvas
+    assert home.mode == "saved" and not home.tree.isColumnHidden(5)
+    # salvas nunca levam as encontradas para o arquivo
+    import json
+    assert all(not c["id"].startswith("net-") for c in json.load(open(w.store.path))["connections"])
+    # desligar nas Configurações
+    w.settings["discovery"] = False
+    pc.set_discovery(False)
+    assert w.store.discovered == [] and not home.mode_box.isVisibleTo(w)
+    # Configurações em tela cheia
+    w.go("settings")
+    app.processEvents()
+    assert not home.left.isVisibleTo(w)
+    w.go("connections")
+    app.processEvents()
+    assert home.left.isVisibleTo(w)
+    assert discovery.Found("h", 22, "SSH", 1, banner="SSH-2.0-OpenSSH_9.6p1 Ubuntu-3").software() == \
+        "OpenSSH 9.6p1 Ubuntu-3"
+    w.close()

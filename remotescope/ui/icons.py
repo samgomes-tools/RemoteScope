@@ -14,7 +14,8 @@ SYSTEM = {"plus": "list-add", "edit": "document-edit", "copy": "edit-copy", "del
           "refresh": "view-refresh", "info": "help-about", "up": "go-up", "home": "go-home",
           "newfolder": "folder-new", "monitor": "video-display", "search": "edit-find", "pin": "window-pin", "minimize": "window-minimize",
           "menu": "application-menu", "settings": "configure", "diag": "tools-report-bug",
-          "all": "network-workgroup", "recent": "document-open-recent", "group": "folder", "close": "tab-close", "list": "view-list-details", "back": "go-previous"}
+          "all": "network-workgroup", "recent": "document-open-recent", "group": "folder", "close": "tab-close", "list": "view-list-details", "back": "go-previous",
+          "network": "network-wired"}
 
 
 def _draw(name, p, s):
@@ -129,6 +130,10 @@ def _draw(name, p, s):
         p.drawRoundedRect(R(2.5, 4.5, 11, 8.5), k, k); poly((2.5, 4.5), (2.5, 3), (6.5, 3), (7.5, 4.5))
     elif name == "recent":
         p.drawEllipse(R(2.5, 2.5, 11, 11)); poly((8, 5), (8, 8), (10.5, 9.5))
+    elif name == "network":
+        p.drawRoundedRect(R(5.5, 1.5, 5, 4), 0.6 * k, 0.6 * k); poly((8, 5.5), (8, 8))
+        poly((3, 10.5), (3, 8), (13, 8), (13, 10.5))
+        p.drawRoundedRect(R(0.5, 10.5, 5, 4), 0.6 * k, 0.6 * k); p.drawRoundedRect(R(10.5, 10.5, 5, 4), 0.6 * k, 0.6 * k)
     elif name == "search":
         p.drawEllipse(R(2, 2, 8.5, 8.5)); poly((9.5, 9.5), (14, 14))
 
