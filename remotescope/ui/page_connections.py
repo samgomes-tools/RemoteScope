@@ -2269,6 +2269,7 @@ class ConnectionsPage(QWidget):
         self.store.remove(c)
         secrets.clear_all(c.id)
         self._pw_cache.pop(c.id, None)
+        self.home.set_net_count(len(self.store.discovered), busy=self.discovering)
         self.home.fill_groups()
         self.home.refill()
         self.log.emit("info", f"Conexão excluída: {c.title()}")

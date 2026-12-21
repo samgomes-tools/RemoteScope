@@ -789,3 +789,68 @@ def test_engine_dies_with_app():
         assert run[1:4] == ["--pdeathsig", "TERM", "--"] and run[4:] == ["/usr/bin/xfreerdp3", "/args-from:stdin"]
     else:
         assert run == ["/usr/bin/xfreerdp3", "/args-from:stdin"]
+
+
+def test_discovery_names_do_not_block_or_touch_global_timeout(monkeypatch):
+    """DNS reverso lento não segura a busca e não mexe no tempo-limite global dos sockets do app."""
+    import socket
+    import time
+    from remotescope.core import discovery
+
+    def slow(ip):
+        if ip.endswith(".2"):
+            time.sleep(6)
+        return ("pc-" + ip.split(".")[-1] + ".local", [], [ip])
+    monkeypatch.setattr(socket, "gethostbyaddr", slow)
+    monkeypatch.setattr(discovery, "probe", lambda h, p, t: (1.0, "") if p == 3389 else None)
+    import ipaddress
+    t0 = time.monotonic()
+    found = discovery.scan([("eth0", "10.1.1.1", ipaddress.ip_network("10.1.1.0/30"))], ports={3389: "RDP"})
+    assert time.monotonic() - t0 < 5
+    assert socket.getdefaulttimeout() is None
+    assert [(f.host, f.name) for f in found] == [("10.1.1.2", "")]
+
+
+def test_discovered_connection_becomes_monitored_recent(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    from remotescope.core.profiles import Connection, Store
+    s = Store()
+    c = Connection(id="net-10.0.0.5-22", protocol="SSH", host="10.0.0.5", username="u")
+    c.monitor, c._found = False, object()
+    s.discovered = [c]
+    s.touch(c)
+    assert s.discovered == [] and s.recent[0] is c
+    assert c.monitor and c._found is None
+
+
+def test_sftp_upload_keeps_empty_folders(tmp_path):
+    """Enviar (ou mover) uma pasta leva também as subpastas vazias; antes o Mover as apagava sem enviar."""
+    from remotescope.ui.sftp import Worker
+    (tmp_path / "pasta" / "vazia").mkdir(parents=True)
+    (tmp_path / "pasta" / "sub").mkdir()
+    (tmp_path / "pasta" / "sub" / "a.txt").write_text("oi")
+
+    class FakeSFTP:
+        def __init__(self):
+            self.dirs, self.files = set(), set()
+
+        def stat(self, p):
+            if p not in self.dirs:
+                raise OSError(p)
+
+        def mkdir(self, p):
+            self.dirs.add(p)
+
+        def put(self, lp, rp, callback=None):
+            self.files.add(rp)
+
+    w = Worker.__new__(Worker)
+    w.sftp, w.cancel = FakeSFTP(), set()
+
+    class Sig:
+        def __getattr__(self, n):
+            return type("S", (), {"emit": lambda *a: None})()
+    w.sig = Sig()
+    w.op_put(1, str(tmp_path / "pasta"), "/home/u", move=True)
+    assert "/home/u/pasta/vazia" in w.sftp.dirs and "/home/u/pasta/sub/a.txt" in w.sftp.files
+    assert not (tmp_path / "pasta").exists()

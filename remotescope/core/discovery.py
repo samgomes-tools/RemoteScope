@@ -8,7 +8,7 @@ import re
 import socket
 import subprocess
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
 PORTS = {22: "SSH", 3389: "RDP", 5900: "VNC", 5901: "VNC"}
@@ -89,15 +89,13 @@ def probe(host, port, timeout=0.4):
         return None
 
 
-def _name(ip, timeout=1.5):
-    """Nome do computador pelo DNS reverso (ou mDNS/.local, se o sistema resolver), sem o domínio."""
+def _name(ip):
+    """Nome do computador pelo DNS reverso (ou mDNS/.local, se o sistema resolver), sem o domínio.
+    (O tempo-limite fica com quem chama: mudar o socket.setdefaulttimeout valeria para o app inteiro.)"""
     try:
-        socket.setdefaulttimeout(timeout)
         n = socket.gethostbyaddr(ip)[0]
     except (OSError, UnicodeError):
         return ""
-    finally:
-        socket.setdefaulttimeout(None)
     if not n or n == ip or re.fullmatch(r"[\d.]+", n):
         return ""
     return n.split(".")[0] if n.endswith((".local", ".lan", ".home", ".localdomain")) else n
@@ -123,8 +121,12 @@ def scan(networks=None, ports=PORTS, timeout=0.4, workers=128, cancelled=lambda:
     # um VNC na 5900 e outro na 5901 do mesmo computador são telas diferentes: ficam os dois
     hosts = sorted({f.host for f in found})
     if hosts and not cancelled():
-        with ThreadPoolExecutor(max_workers=min(32, len(hosts))) as ex:
-            names = dict(zip(hosts, ex.map(_name, hosts)))
+        # o DNS reverso pode demorar muito sem resposta: espera no máximo 3 s e segue sem os nomes que faltarem
+        ex = ThreadPoolExecutor(max_workers=min(32, len(hosts)))
+        futs = {h: ex.submit(_name, h) for h in hosts}
+        wait(futs.values(), timeout=3)
+        ex.shutdown(wait=False, cancel_futures=True)
+        names = {h: f.result() for h, f in futs.items() if f.done() and not f.cancelled()}
         for f in found:
             f.name = names.get(f.host, "")
     found.sort(key=lambda f: (tuple(int(x) for x in f.host.split(".")), f.port))

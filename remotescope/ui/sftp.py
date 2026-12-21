@@ -253,8 +253,10 @@ class Worker:
         name = os.path.basename(local.rstrip("/"))
         dest = posixpath.join(remote_dir, name)
         if os.path.isdir(local):
-            files = []
+            files, empty = [], []
             for root, dirs, fs in os.walk(local):
+                if not dirs and not fs and root != local:
+                    empty.append(os.path.relpath(root, local))  # pasta vazia também vai (e não some no Mover)
                 for f in fs:
                     p = os.path.join(root, f)
                     try:
@@ -273,6 +275,8 @@ class Worker:
                     made.add(d)
                 self.sftp.put(p, rp, callback=self._cb(tid, done, total))
                 done += sz
+            for rel in empty:
+                sshlib.mkdirs(self.sftp, posixpath.join(dest, *rel.split(os.sep)))
             self.sig.progress.emit(tid, total, total)
         else:
             size = os.path.getsize(local)

@@ -242,6 +242,10 @@ class Store:
         c.use_count += 1
         if not self.is_saved(c):
             self.discovered = [x for x in self.discovered if x.id != c.id]  # usada: vira recente
+            if getattr(c, "_found", None) is not None:
+                # veio da aba "Na rede": como recente passa a ser verificada (e mostra o ping na sessão)
+                c._found = None
+                c.monitor = True
             self.recent = [r for r in self.recent
                            if r.id != c.id and not (r.protocol == c.protocol and r.address() == c.address()
                                                     and r.username == c.username)]
