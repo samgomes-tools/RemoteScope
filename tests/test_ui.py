@@ -382,3 +382,37 @@ def test_discovery_tab_and_setting(tmp_path, monkeypatch):
     assert discovery.Found("h", 22, "SSH", 1, banner="SSH-2.0-OpenSSH_9.6p1 Ubuntu-3").software() == \
         "OpenSSH 9.6p1 Ubuntu-3"
     w.close()
+
+
+def test_close_without_asking_when_session_ends(tmp_path, monkeypatch):
+    """Saindo da sessão do Linux/desligando: fecha sem a pergunta "Desconectar e sair?" (que segurava o
+    desligamento) e encerra as sessões."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    _app()
+    from PySide6.QtGui import QCloseEvent
+    from remotescope.ui import window as win
+    w = win.MainWindow(startup_checks=False)
+    w.settings["confirm_disconnect"] = True
+
+    class S:
+        state = "connected"
+        proc = None
+        closed = False
+
+        def hangup(self, silent=False):
+            self.closed = True
+    s = S()
+    w.p_conn.sessions.append(s)
+    asked = []
+    monkeypatch.setattr(win, "ask", lambda *a, **k: asked.append(1) or False)
+    monkeypatch.setattr(w.p_conn, "capture_thumbs", lambda: None)
+    ev = QCloseEvent()
+    w.closeEvent(ev)
+    assert asked and not ev.isAccepted() and not s.closed  # fechando normal: pergunta
+    asked.clear()
+    w.ending_session = True
+    ev = QCloseEvent()
+    w.closeEvent(ev)
+    assert not asked and ev.isAccepted() and s.closed
+    w.p_conn.sessions.clear()

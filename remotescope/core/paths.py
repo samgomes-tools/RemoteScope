@@ -52,3 +52,26 @@ def clean_env(env=None):
               "PYTHONPATH", "QT_QPA_PLATFORM"):
         env.pop(k, None)
     return env
+
+
+_SETPRIV = None
+
+
+def die_with_parent(argv):
+    """O motor (FreeRDP, xterm) recebe SIGTERM se o RemoteScope morrer de repente (travou, foi morto):
+    não fica rodando sozinho, sem janela, segurando o desligamento do computador. Usa o setpriv do util-linux
+    (troca de programa com exec: o PID continua o do motor). Sem ele, o comando fica como está."""
+    global _SETPRIV
+    if _SETPRIV is None:
+        import shutil
+        import subprocess
+        _SETPRIV = ""
+        sp = shutil.which("setpriv")
+        if sp:
+            try:
+                out = subprocess.run([sp, "--help"], capture_output=True, text=True, timeout=3, env=clean_env())
+                if "--pdeathsig" in out.stdout + out.stderr:
+                    _SETPRIV = sp
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return [_SETPRIV, "--pdeathsig", "TERM", "--"] + list(argv) if _SETPRIV else list(argv)

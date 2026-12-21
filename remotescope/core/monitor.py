@@ -15,6 +15,7 @@ LABEL = {ONLINE: "Online", UNSTABLE: "Instável", OFFLINE: "Offline", CHECKING: 
 COLOR = {ONLINE: "#27ae60", UNSTABLE: "#f67400", OFFLINE: "#da4453", CHECKING: "#a1a9b1"}
 SLOW_MS = 300     # acima disso a conexão é considerada instável
 HISTORY = 6
+FOCUS_EVERY = 2   # segundos entre testes da conexão da aba aberta (o ping da barra da sessão)
 
 
 def target_of(conn):
@@ -45,21 +46,25 @@ def fmt_ms(ms):
 
 
 def classify(hist):
-    """hist: lista de latências (None = falha), mais recente por último."""
+    """hist: lista de latências (None = falha), mais recente por último.
+    Uma resposta perdida de vez em quando (comum com o servidor ocupado durante a sessão) não deixa a conexão
+    "instável": é preciso perder de novo, demorar muito ou oscilar várias vezes."""
     if not hist:
         return CHECKING
     if hist[-1] is None:
-        # uma falha isolada depois de sucessos é instabilidade; duas seguidas (ou nunca respondeu) é offline
+        # falha agora depois de sucessos é instabilidade; duas seguidas (ou nunca respondeu) é offline
         if len(hist) >= 2 and hist[-2] is not None:
             return UNSTABLE
         return OFFLINE
-    if any(h is None for h in hist):
-        return UNSTABLE
+    if sum(1 for h in hist if h is None) >= 2:
+        return UNSTABLE  # perdas repetidas
     oks = [h for h in hist if h is not None]
     if hist[-1] > SLOW_MS or (len(oks) >= 3 and sum(oks) / len(oks) > SLOW_MS):
         return UNSTABLE
-    if len(oks) >= 3 and max(oks) > 4 * max(20.0, min(oks)) and max(oks) > 150:
-        return UNSTABLE  # variação muito grande (jitter)
+    if len(oks) >= 3:
+        base = sorted(oks)[len(oks) // 2]  # mediana
+        if sum(1 for h in oks if h > max(150.0, 4 * max(20.0, base))) >= 2:
+            return UNSTABLE  # variação muito grande (jitter), não um pico isolado
     return ONLINE
 
 
@@ -169,5 +174,5 @@ class Monitor(QObject):
                 next_full = now + max(5, int(self.interval))
             if self.enabled and self.focus_id:
                 self._submit(self.focus_id)
-            self._wake.wait(4 if self.focus_id else 1)
+            self._wake.wait(FOCUS_EVERY if self.focus_id else 1)
             self._wake.clear()

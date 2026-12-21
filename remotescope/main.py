@@ -43,6 +43,32 @@ def _selftest(argv):
     return 0
 
 
+def _quit_on_signals(app):
+    """Desligar/sair da sessão do Linux manda SIGTERM (ou SIGHUP): fecha o app direito, encerrando as sessões.
+    Sem isso o processo morria na hora e o FreeRDP ficava rodando sozinho, segurando o desligamento."""
+    import signal
+    import socket
+    from PySide6.QtCore import QSocketNotifier
+    r, w = socket.socketpair()
+    r.setblocking(False)
+    w.setblocking(False)
+    try:
+        signal.set_wakeup_fd(w.fileno())  # acorda o laço do Qt quando chega um sinal
+    except (ValueError, OSError):
+        return
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, lambda *_: app.quit())
+
+    def drain(*_):
+        try:
+            r.recv(64)
+        except OSError:
+            pass
+    n = QSocketNotifier(r.fileno(), QSocketNotifier.Read, app)
+    n.activated.connect(drain)
+    app._signal_pipe = (r, w, n)
+
+
 def main(argv=None):
     argv = sys.argv if argv is None else argv
     if "--selftest" in argv:
@@ -76,6 +102,10 @@ def main(argv=None):
     app.setWindowIcon(app_icon())
     w = MainWindow()
     w.show()
+    _quit_on_signals(app)
+    # saindo da sessão do Linux (ou desligando): fecha sem perguntar "Desconectar e sair?", que segurava o
+    # encerramento enquanto esperava uma resposta
+    app.commitDataRequest.connect(lambda *_: setattr(w, "ending_session", True))
     if opener:
         opener.Listener(w)
     # remotescope rdp://servidor  |  remotescope arquivo.rdp / .remmina
@@ -85,6 +115,7 @@ def main(argv=None):
         QTimer.singleShot(300, lambda: opener.open_args(w, args))
     ret = app.exec()
     w.p_conn.close_all()
+    w.p_conn.monitor.stop()
     # tudo já foi salvo em disco; sair direto evita a destruição fora de ordem dos objetos Qt
     # pelo coletor do Python (falha conhecida do PySide ao encerrar)
     sys.stdout.flush()

@@ -1098,7 +1098,9 @@ class ProcessSession(Session):
         self.proc = p
         shown = [a if not a.startswith("/p:") else "/p:****" for a in argv]
         self.log.emit("info", f"{self.proto}: {' '.join(shown)}")
-        p.start(argv[0], argv[1:])
+        self._engine = argv[0]
+        run = paths.die_with_parent(argv)
+        p.start(run[0], run[1:])
         if stdin:
             p.write(stdin.encode())
         p.closeWriteChannel()
@@ -1359,7 +1361,8 @@ class ProcessSession(Session):
 
     def _proc_error(self, err):
         if err == QProcess.FailedToStart:
-            self.set_state("error", f"Não foi possível iniciar {self.proc.program()}. Veja o Diagnóstico.")
+            self.set_state("error", f"Não foi possível iniciar {getattr(self, '_engine', '') or self.proc.program()}. "
+                                    "Veja o Diagnóstico.")
             self.proc = None
 
     def _finished(self, code, status):

@@ -236,7 +236,11 @@ def test_monitor_classify():
     assert m.classify([None, None]) == m.OFFLINE
     assert m.classify([None]) == m.OFFLINE
     assert m.classify([400, 380, 420]) == m.UNSTABLE      # lenta
-    assert m.classify([10, None, 12]) == m.UNSTABLE       # perdeu pacote recentemente
+    assert m.classify([10, None, 12]) == m.ONLINE         # uma perda isolada não deixa "instável" (laranja)
+    assert m.classify([3, 3, None, 3, 4, 3]) == m.ONLINE
+    assert m.classify([10, None, 12, None, 11]) == m.UNSTABLE  # perdas repetidas
+    assert m.classify([3, 3, 180, 3, 3]) == m.ONLINE      # um pico isolado
+    assert m.classify([3, 200, 3, 190, 3]) == m.UNSTABLE  # oscilação repetida
     assert m.fmt_ms(0.3) == "<1 ms" and m.fmt_ms(42.4) == "42 ms"
     c = Connection(protocol="RDP", host="srv", tunnel="u@vps:2200")
     assert m.target_of(c) == ("vps", 2200, True)
@@ -774,3 +778,14 @@ def test_ssh_config_alias(tmp_path, monkeypatch):
     # o que foi preenchido na conexão vale mais que o config
     assert sshlib.ssh_config("meuservidor", 2222, "bia", "/k", "j") == ("10.1.2.3", 2222, "bia", "/k", "j")
     assert sshlib.ssh_config("outro", 22, "", "", "") == ("outro", 22, "", "", "")
+
+
+def test_engine_dies_with_app():
+    """O motor é iniciado com setpriv --pdeathsig: se o app morrer, o FreeRDP/xterm não fica rodando sozinho."""
+    import shutil
+    from remotescope.core import paths
+    run = paths.die_with_parent(["/usr/bin/xfreerdp3", "/args-from:stdin"])
+    if shutil.which("setpriv"):
+        assert run[1:4] == ["--pdeathsig", "TERM", "--"] and run[4:] == ["/usr/bin/xfreerdp3", "/args-from:stdin"]
+    else:
+        assert run == ["/usr/bin/xfreerdp3", "/args-from:stdin"]

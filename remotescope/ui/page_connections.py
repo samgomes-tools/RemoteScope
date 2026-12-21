@@ -1,7 +1,7 @@
 """Página principal no estilo do KRDC: barra de conexão rápida, abas de sessão e a lista de conexões."""
 import time
 
-from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QProcess, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPalette, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton,
@@ -2766,7 +2766,7 @@ class ConnectionsPage(QWidget):
         self._sync_indicator()
 
     def _sync_indicator(self):
-        """Indicador da conexão: visível nas abas de sessão; a conexão da aba atual é testada a cada 4 s."""
+        """Indicador da conexão: visível nas abas de sessão; a conexão da aba atual é testada a cada 2 s."""
         s = self.current_session()
         if s is None or s.proto == "SFTP" or self.mosaic is not None and self.tabs.currentWidget() is self.mosaic:
             self.conn_ind.hide()
@@ -2868,6 +2868,12 @@ class ConnectionsPage(QWidget):
         self._copy_dlg.activateWindow()
 
     def close_all(self):
+        # pede a todos os motores para encerrar ao mesmo tempo e só depois espera cada um (antes eram até
+        # 2,5 s por sessão, um depois do outro)
+        for s in list(self.sessions):
+            p = getattr(s, "proc", None)
+            if p is not None and p.state() != QProcess.NotRunning:
+                p.terminate()
         for s in list(self.sessions):
             s.hangup(silent=True)
 

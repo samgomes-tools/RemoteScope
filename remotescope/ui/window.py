@@ -6,7 +6,7 @@ import time
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMainWindow, QStatusBar, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QStatusBar, QToolButton, QVBoxLayout, QWidget
 
 from . import icons, theme
 from .kit import ask, btn, message, set_prop
@@ -547,7 +547,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ fechar
     def closeEvent(self, ev):
         n = sum(1 for s in self.p_conn.sessions if s.state == "connected")
-        if n and self.settings["confirm_disconnect"]:
+        ending = getattr(self, "ending_session", False) or QApplication.instance().isSavingSession()
+        if n and self.settings["confirm_disconnect"] and not ending:
             if not ask(self, "Sair", f"Há {n} sessão(ões) conectada(s). Desconectar e sair?",
                        yes="SAIR", yes_kind="danger", kind="warn"):
                 ev.ignore()
