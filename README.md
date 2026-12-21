@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.6-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.7-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
@@ -201,11 +201,11 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 **AppImage**
 
 ```bash
-chmod +x RemoteScope-2.8.6-x86_64.AppImage
+chmod +x RemoteScope-2.8.7-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.6-x86_64.AppImage
+./RemoteScope-2.8.7-x86_64.AppImage
 ```
 
 **Código-fonte**
@@ -367,6 +367,10 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 ---
 
 ## Histórico de versões
+
+### 2.8.7
+- **Status da sessão ficava laranja com conexão boa:** uma única medição perdida já marcava a conexão como instável (laranja) por cerca de 24 s, mesmo com ping de poucos milissegundos. Agora uma perda isolada é ignorada; o aviso só aparece com perdas repetidas, ping alto ou picos de atraso frequentes. A sessão em foco também passou a ser medida a cada 2 s (antes, 4 s), então o número atualiza mais rápido.
+- **Desligar ou sair do Linux com o app aberto:** o app não tratava o pedido de encerramento do sistema e o FreeRDP continuava rodando depois que ele fechava, o que podia segurar o desligamento. Agora o app encerra todas as sessões e sai em menos de um segundo. A pergunta "Desconectar e sair?" não aparece mais no logout ou desligamento (só ao fechar a janela normalmente), e os programas das sessões (FreeRDP etc.) fecham junto com o app mesmo se ele for encerrado à força.
 
 ### 2.8.6
 - **Teclado depois de ajustar a resolução no Linux Mint (Cinnamon) e no GNOME:** com esses gerenciadores de janelas, o Qt cria uma janela auxiliar invisível dentro da aba da sessão. Depois de redimensionar, maximizar ou trocar a resolução (quando a sessão reconecta), o app confundia essa janela com a do FreeRDP e mandava o teclado para ela: a sessão parava de digitar. Agora o app só considera janelas de outro programa ao procurar a da sessão.
