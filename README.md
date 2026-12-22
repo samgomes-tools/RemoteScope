@@ -94,7 +94,7 @@ esquema de cores, a cor de destaque, a fonte e o tema de ícones).
 
 ### Arquivos
 - **Gerenciador de arquivos por SSH (SFTP), no estilo do WinSCP:** este computador à esquerda e o servidor à direita, cada lado com voltar/avançar/acima/pasta pessoal, caminho editável, ícones e tipos de arquivo, ordenação com as pastas em cima e rodapé com a seleção. Arraste entre os lados (ou do gerenciador de arquivos do sistema para o servidor).
-- Teclas como no WinSCP: **F2** renomear, **F4** editar, **F5** copiar, **F6** mover, **F7** nova pasta, **F8**/Delete excluir, **F9** permissões (chmod), **Tab** troca de lado, **Backspace** sobe uma pasta, **Ctrl+H** mostra os ocultos, **Ctrl+R** atualiza.
+- Teclas como no WinSCP: **F2** renomear, **F4** editar, **F5** copiar, **F6** mover, **F7** nova pasta, **F8**/Delete excluir, **F9** permissões (chmod), **Tab** troca de lado, **Backspace** sobe uma pasta, **Ctrl+H** mostra os ocultos, **Ctrl+R** atualiza, **Ctrl+F** filtra a pasta pelo nome.
 - **Editar arquivo do servidor:** abre no programa padrão e, cada vez que você salva, o arquivo é enviado de volta sozinho.
 - Fila de transferências com progresso, velocidade e cancelar; aviso quando o arquivo já existe no destino (substituir ou pular).
 - Uma conexão SSH pode **abrir direto nos arquivos** (Editar conexão → SSH → *Ao conectar, abrir: Arquivos*); na conexão rápida, use `sftp://usuario@servidor`. O botão **Terminal SSH** abre o terminal da mesma conexão.
@@ -374,6 +374,8 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Arquivos (SFTP): pastas vazias ao enviar:** ao enviar uma pasta, as subpastas vazias não iam para o servidor, e com **Mover** elas eram apagadas deste computador sem terem sido enviadas. Agora vão junto.
 - **Busca na rede não interfere em outras conexões:** a busca pelos nomes dos computadores mudava, por alguns instantes, o tempo-limite de rede do app inteiro, o que podia derrubar uma conexão SSH aberta naquele momento. Agora a busca espera os nomes por no máximo 3 s e não mexe em mais nada.
 - **Conexão aberta pela aba "Na rede":** depois de usada, ela vai para os recentes e passa a ter o status verificado (antes ficava sem o ping na barra da sessão). Excluir um item da aba Na rede também atualiza o número da aba.
+- **Senha do RDP só depois de ver que o computador está online:** antes, o app pedia a senha e só então descobria que o computador estava desligado ou fora da rede. Agora ele confere primeiro se o computador responde (pelo túnel SSH, quando há um) e só pede a senha se responder. Desligado, a aba já mostra "não respondeu", sem pedir nada. Com Wake-on-LAN, a senha é pedida depois que o computador liga.
+- **Filtro nos Arquivos (SFTP):** **Ctrl+F**, ou a lupa de cada lado, abre um campo que mostra só os arquivos e pastas da pasta aberta cujo nome contém o texto digitado (sem diferenciar maiúsculas). Aceita curingas: `*.conf`, `foto-??.jpg`. O rodapé mostra quantos itens combinam; **Esc** fecha o filtro e **↓** ou **Enter** vão para a lista. Ao trocar de pasta, o filtro é limpo.
 
 ### 2.8.6
 - **Teclado depois de ajustar a resolução no Linux Mint (Cinnamon) e no GNOME:** com esses gerenciadores de janelas, o Qt cria uma janela auxiliar invisível dentro da aba da sessão. Depois de redimensionar, maximizar ou trocar a resolução (quando a sessão reconecta), o app confundia essa janela com a do FreeRDP e mandava o teclado para ela: a sessão parava de digitar. Agora o app só considera janelas de outro programa ao procurar a da sessão.

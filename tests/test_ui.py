@@ -416,3 +416,74 @@ def test_close_without_asking_when_session_ends(tmp_path, monkeypatch):
     w.closeEvent(ev)
     assert not asked and ev.isAccepted() and s.closed
     w.p_conn.sessions.clear()
+
+
+def test_files_filter(tmp_path, monkeypatch):
+    """Arquivos: filtro por nome (Ctrl+F) esconde o que não combina, aceita curingas e some ao trocar de pasta."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    _app()
+    from remotescope.ui import sftp
+    for n in ("relatorio.pdf", "Relatorio-2025.xlsx", "foto.jpg"):
+        (tmp_path / n).write_text("x")
+    (tmp_path / "sub").mkdir()
+    p = sftp.FilePane("local", "Este computador", "computer")
+    p.fill(str(tmp_path), sftp.local_list(str(tmp_path)))
+    shown = lambda: [p.tree.topLevelItem(i).text(0) for i in range(p.tree.topLevelItemCount())  # noqa: E731
+                     if not p.tree.topLevelItem(i).isHidden()]
+    p.tree.selectAll()
+    p.show_filter(True)
+    p.filter_edit.setText("relat")
+    assert sorted(shown()) == ["..", "Relatorio-2025.xlsx", "relatorio.pdf"]  # sem diferenciar maiúsculas
+    assert {i.entry.name for i in p.tree.selected()} <= {"relatorio.pdf", "Relatorio-2025.xlsx"}
+    assert "Filtro: 2 de 4 itens" in p.foot.text()
+    p.filter_edit.setText("*.jpg")
+    assert shown() == ["..", "foto.jpg"]
+    p.fill(str(tmp_path), sftp.local_list(str(tmp_path)))  # atualizar mantém o filtro
+    assert shown() == ["..", "foto.jpg"]
+    p.fill(str(tmp_path / "sub"), [])  # outra pasta: filtro limpo
+    assert p.filter_edit.text() == ""
+    p.show_filter(False)
+    assert p.filter_edit.isHidden()
+
+
+def test_rdp_password_asked_only_when_online(tmp_path, monkeypatch):
+    """RDP sem senha: primeiro confere se o computador responde; desligado, nem pede a senha."""
+    import socket
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    app = _app()
+    from PySide6.QtCore import QEventLoop, QTimer
+    from remotescope.core.profiles import Connection
+    from remotescope.ui import page_connections as pcm
+    from remotescope.ui.window import MainWindow
+    asked = []
+    monkeypatch.setattr(pcm, "ask_password", lambda *a, **k: asked.append(1) or None)
+    w = MainWindow(startup_checks=False)
+    w.env.freerdp = w.env.freerdp or {"path": "/bin/false"}
+    pc = w.p_conn
+
+    def wait(cond, ms=8000):
+        t = QTimer()
+        t.setSingleShot(True)
+        t.start(ms)
+        while not cond() and t.isActive():
+            app.processEvents(QEventLoop.AllEvents, 50)
+
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    free = srv.getsockname()[1]  # porta sem ninguém escutando
+    off = Connection(name="Off", protocol="RDP", host="127.0.0.1", port=free, username="u")
+    s = pc.open(off)
+    wait(lambda: s.state == "error")
+    assert s.state == "error" and "não respondeu" in s.message and not asked
+    srv.listen(1)
+    on = Connection(name="On", protocol="RDP", host="127.0.0.1", port=free, username="u")
+    s2 = pc.open(on)
+    wait(lambda: asked)
+    app.processEvents()
+    assert asked == [1]
+    wait(lambda: s2 not in pc.sessions, 2000)
+    assert s2 not in pc.sessions  # cancelou a senha: a aba fecha, como antes
+    srv.close()
+    pc.monitor.stop()
+    pc.close_all()
+    w.close()

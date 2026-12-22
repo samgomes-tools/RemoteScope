@@ -2442,17 +2442,15 @@ class ConnectionsPage(QWidget):
         pw, remember = "", False
         if not files:
             pw = self._password_for(c)
-            if c.protocol == "RDP" and not pw:
-                res = ask_password(self.window(), c)
-                if res is None:
-                    return None
-                pw, remember = res
         if files:
             from .sftp import SFTPSession
             s = SFTPSession(c, "", self.settings, self.env)
         else:
             s = make_session(c, pw, self.settings, self.env)
         s.remember_request = remember
+        if c.protocol == "RDP" and not files and not pw:
+            # a senha é pedida só depois de confirmar que o computador está online (Session.start)
+            s.ask_pw = lambda: ask_password(self.window(), c)
         st = self.monitor.get(c.id)
         if not files and c.wol_mac and c.wol_auto and (st is None or st.state == monitor.OFFLINE):
             s.wake_first = True

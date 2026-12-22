@@ -2,6 +2,7 @@
 cada lado com a sua barra (voltar, avançar, acima, pessoal, atualizar), o caminho e um rodapé com a seleção;
 embaixo a fila de transferências e a barra de teclas (F2 Renomear, F4 Editar, F5 Copiar, F6 Mover, F7 Nova pasta,
 F8 Excluir, F9 Permissões). Arquivo do servidor aberto para editar volta sozinho ao ser salvo."""
+import fnmatch
 import hashlib
 import os
 import posixpath
@@ -377,7 +378,7 @@ class FileTree(QTreeWidget):
         self.focused.emit()
 
     def selected(self):
-        return [i for i in self.selectedItems() if not i.up]
+        return [i for i in self.selectedItems() if not i.up and not i.isHidden()]
 
     # arrastar
     def mimeData(self, items):
@@ -443,6 +444,21 @@ class FileTree(QTreeWidget):
         d.exec(Qt.CopyAction)
 
 
+class _FilterEdit(QLineEdit):
+    """Campo do filtro: Esc fecha, ↓ e Enter vão para a lista."""
+    escape = Signal()
+    down = Signal()
+
+    def keyPressEvent(self, ev):
+        if ev.key() == Qt.Key_Escape:
+            self.escape.emit()
+            return
+        if ev.key() in (Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter):
+            self.down.emit()
+            return
+        super().keyPressEvent(ev)
+
+
 class FilePane(QFrame):
     """Um lado: título, barra de navegação com o caminho, a lista e o rodapé com o que está selecionado."""
     go = Signal(str)          # pede para abrir uma pasta
@@ -503,7 +519,21 @@ class FilePane(QFrame):
         self.b_hidden = tb("view-hidden", "eye", "Mostrar arquivos ocultos (Ctrl+H)", lambda: self.set_hidden(
             self.b_hidden.isChecked()))
         self.b_hidden.setCheckable(True)
+        self.b_find = tb("edit-find", "search", "Filtrar por nome nesta pasta (Ctrl+F)",
+                         lambda: self.show_filter(self.b_find.isChecked()))
+        self.b_find.setCheckable(True)
         lay.addLayout(nav)
+        # filtro por nome (Ctrl+F): esconde o que não combina, só na pasta aberta
+        self.filter_edit = _FilterEdit()
+        self.filter_edit.setFixedHeight(30)
+        self.filter_edit.setClearButtonEnabled(True)
+        self.filter_edit.setPlaceholderText("Filtrar nesta pasta pelo nome (aceita * e ?)")
+        self.filter_edit.addAction(_ticon("edit-find", "search"), QLineEdit.LeadingPosition)
+        self.filter_edit.textChanged.connect(self.apply_filter)
+        self.filter_edit.escape.connect(lambda: self.show_filter(False))
+        self.filter_edit.down.connect(self._filter_to_list)
+        self.filter_edit.hide()
+        lay.addWidget(self.filter_edit)
         # lista
         self.tree = FileTree(side)
         self.tree.focused.connect(self.activated)
@@ -555,6 +585,48 @@ class FilePane(QFrame):
         self.b_hidden.setChecked(on)
         self.fill(self.path, self.entries)
 
+    # ------------------------------------------------------------ filtro
+    def show_filter(self, on):
+        self.b_find.setChecked(on)
+        self.filter_edit.setVisible(on)
+        if on:
+            self.filter_edit.setFocus()
+            self.filter_edit.selectAll()
+        else:
+            self.filter_edit.clear()
+            self.tree.setFocus()
+
+    def matches(self, name):
+        t = self.filter_edit.text().strip().lower()
+        if not t:
+            return True
+        n = name.lower()
+        if any(ch in t for ch in "*?["):
+            return fnmatch.fnmatchcase(n, t)
+        return t in n
+
+    def apply_filter(self, *_):
+        t = self.tree
+        first = None
+        for i in range(t.topLevelItemCount()):
+            it = t.topLevelItem(i)
+            show = it.up or self.matches(it.entry.name)
+            it.setHidden(not show)
+            if not show:
+                it.setSelected(False)
+            elif first is None and not it.up:
+                first = it
+        cur = t.currentItem()
+        if (cur is None or cur.isHidden() or cur.up) and first is not None:
+            t.setCurrentItem(first, 0, QItemSelectionModel.NoUpdate)
+        self._update_foot()
+
+    def _filter_to_list(self):
+        it = self.tree.currentItem()
+        if it is not None and not it.isHidden():
+            self.tree.setCurrentItem(it)
+        self.tree.setFocus()
+
     def _update_nav(self):
         self.b_back.setEnabled(bool(self._back))
         self.b_fwd.setEnabled(bool(self._fwd))
@@ -567,6 +639,10 @@ class FilePane(QFrame):
     def fill(self, path, entries):
         """Mostra a pasta. Mantém a seleção e a rolagem quando é a mesma pasta (atualizar)."""
         same = path == self.path
+        if not same and self.filter_edit.text():
+            self.filter_edit.blockSignals(True)
+            self.filter_edit.clear()  # o filtro vale para a pasta em que foi digitado
+            self.filter_edit.blockSignals(False)
         keep = {i.entry.name for i in self.tree.selected()} if same else set()
         cur = self.tree.currentItem()
         cur_name = cur.entry.name if same and cur is not None and not cur.up else None
@@ -598,6 +674,8 @@ class FilePane(QFrame):
             t.setCurrentItem(sel_cur, 0, QItemSelectionModel.NoUpdate)
         elif items:
             t.setCurrentItem(t.topLevelItem(0), 0, QItemSelectionModel.NoUpdate)
+        if self.filter_edit.text():
+            self.apply_filter()
         t.setUpdatesEnabled(True)
         t.verticalScrollBar().setValue(scroll)
         self._update_nav()
@@ -619,6 +697,11 @@ class FilePane(QFrame):
         hidden = len(self.entries) - len(files)
         if hidden:
             txt += f"  ·  {hidden} oculto{'s' if hidden > 1 else ''}"
+        if self.filter_edit.text().strip():
+            shown = sum(1 for e in files if self.matches(e.name))
+            txt = (f"{len(sel)} selecionado{'s' if len(sel) > 1 else ''}  ·  " if sel else "") + \
+                f"Filtro: {shown} de {len(files)} ite{'ns' if len(files) != 1 else 'm'}" + \
+                (f"  ·  {hidden} oculto{'s' if hidden > 1 else ''}" if hidden else "")
         self.foot.setText(txt)
 
     def set_active(self, on):
@@ -863,6 +946,7 @@ class SFTPSession(Session):
         from PySide6.QtGui import QKeySequence, QShortcut
         for seq, fn in (("Ctrl+R", lambda: self._pane().refresh()),
                         ("Ctrl+H", lambda: [p.set_hidden(not self._pane().show_hidden) for p in (self.lp, self.rp)]),
+                        ("Ctrl+F", lambda: self._pane().show_filter(True)),
                         ("Alt+Left", lambda: self._pane().back()), ("Alt+Right", lambda: self._pane().forward())):
             QShortcut(QKeySequence(seq), w, fn, context=Qt.WidgetWithChildrenShortcut)
         # pasta local acompanha mudanças feitas por fora (gerenciador de arquivos, download terminado)

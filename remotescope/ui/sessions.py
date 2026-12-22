@@ -285,6 +285,7 @@ class Session(QWidget):
     hovered = Signal(object)
 
     proto = ""
+    _asking = False  # uma janela de senha por vez entre as sessões
 
     def __init__(self, conn, password="", settings=None, env=None):
         super().__init__()
@@ -308,6 +309,8 @@ class Session(QWidget):
         self.floatbar = None
         self.tunnel = None
         self.wake_first = False
+        self.ask_pw = None          # pede a senha depois de ver que o computador responde: () -> (senha, lembrar)
+        self.remember_request = False
         self.ever_connected = False
         self.reconnects = 0
         self._rc_left = 0
@@ -334,15 +337,57 @@ class Session(QWidget):
         self.hangup(silent=True)
         need_wake = getattr(self, "wake_first", False) and bool(self.conn.wol_mac)
         need_tunnel = bool(self.conn.tunnel) and self.proto in ("RDP", "VNC")
-        if not need_wake and not need_tunnel:
+        # senha que só é pedida depois de ver que o computador responde (não adianta digitar para um desligado)
+        need_check = self.ask_pw is not None and not self.password
+        if not need_wake and not need_tunnel and not need_check:
             self._start_engine()
             return
         self.started = time.time()
-        self.set_state("connecting", "Preparando…")
+        self.set_state("connecting", "Verificando se o computador está online…" if need_check and not
+                       (need_wake or need_tunnel) else "Preparando…")
         self._prep_id = getattr(self, "_prep_id", 0) + 1
-        threading.Thread(target=self._prepare, args=(self._prep_id, need_wake, need_tunnel), daemon=True).start()
+        threading.Thread(target=self._prepare, args=(self._prep_id, need_wake, need_tunnel, need_check),
+                         daemon=True).start()
 
-    def _prepare(self, pid, need_wake, need_tunnel):
+    def _reachable(self, timeout=4.0):
+        """O destino aceita conexão? Pelo túnel, testa o destino a partir do servidor SSH."""
+        from ..core import monitor
+        t = getattr(self, "tunnel", None)
+        if t is not None:
+            try:
+                ch = t.client.get_transport().open_channel("direct-tcpip", t.dest, ("127.0.0.1", 0),
+                                                           timeout=timeout)
+                ch.close()
+                return True
+            except Exception:  # noqa: BLE001
+                return False
+        host, port = self.conn.host, self.conn.real_port()
+        return any(monitor.probe(host, port, timeout / 2) is not None for _ in range(2))
+
+    def _ask_then_start(self, pid):
+        """Já se sabe que o computador responde: agora pede a senha e conecta."""
+        if pid != self._prep_id or self.state != "connecting":
+            return
+        if Session._asking:  # outra sessão está com a janela de senha aberta: espera a vez (Conectar todas)
+            QTimer.singleShot(300, lambda: self._ask_then_start(pid))
+            return
+        Session._asking = True
+        try:
+            res = self.ask_pw()
+        finally:
+            Session._asking = False
+        if pid != self._prep_id or self.state != "connecting":
+            return  # fechada ou cancelada enquanto a janela estava aberta
+        if res is None:
+            self.close_tunnel()
+            self.set_state("closed", "Conexão cancelada.")
+            if not self.ever_connected:
+                self.close_requested.emit(self)  # como antes: cancelar a senha não deixa uma aba aberta
+            return
+        self.password, self.remember_request = res
+        self._start_engine()
+
+    def _prepare(self, pid, need_wake, need_tunnel, need_check=False):
         from ..core import monitor, sshlib, wol
         from . import sshflow
         inv = sshflow.invoker()
@@ -382,6 +427,15 @@ class Session(QWidget):
                 self.tunnel = t
                 inv.call(lambda: self.log.emit("ok", f"Túnel SSH aberto: 127.0.0.1:{t.port} → {self.conn.host}:"
                                                      f"{self.conn.real_port()} via {h}"))
+            if need_check:
+                say("Verificando se o computador está online…")
+                if not self._reachable():
+                    raise OSError(f"{self.conn.address()} não respondeu. Confira se o computador está ligado, "
+                                  "o endereço, a porta e o firewall.")
+                if pid != self._prep_id:
+                    return
+                inv.call(lambda: self._ask_then_start(pid))
+                return
         except sshflow.Cancelled:
             inv.call(lambda: pid == self._prep_id and self.set_state("closed", "Conexão cancelada."))
             return
