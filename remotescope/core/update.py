@@ -95,9 +95,20 @@ def appimage_path(env=None):
     return p if p and os.path.isfile(p) else ""
 
 
+def installed_package(env=None):
+    """"deb" ou "rpm" quando o app foi instalado por um desses pacotes (o /usr/bin/remotescope do pacote avisa
+    pela variável REMOTESCOPE_PACKAGE), senão ""."""
+    import os
+    p = (env if env is not None else os.environ).get("REMOTESCOPE_PACKAGE", "")
+    return p if p in ("deb", "rpm") else ""
+
+
 def self_update_problem(info, target):
     """Por que não dá para atualizar sozinho (texto) ou "" se dá."""
     import os
+    pkg = installed_package()
+    if pkg:
+        return f"o RemoteScope foi instalado pelo pacote .{pkg} (atualize instalando o .{pkg} da versão nova)"
     if not target:
         return "o RemoteScope não está rodando pelo AppImage"
     if not (info or {}).get("download"):

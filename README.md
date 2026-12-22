@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.7-47bfff">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-2.8.8-47bfff">
   <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-333">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab">
   <img alt="Qt" src="https://img.shields.io/badge/Qt-PySide6-41cd52">
   <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-GPL%20v3-blue"></a>
-  <img alt="Pacote" src="https://img.shields.io/badge/pacote-AppImage-a4d007">
+  <img alt="Pacote" src="https://img.shields.io/badge/pacote-AppImage%20%7C%20.deb%20%7C%20.rpm-a4d007">
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@
 - [Onde ficam os dados](#onde-ficam-os-dados)
 - [Arquitetura do código](#arquitetura-do-código)
 - [Testes](#testes)
-- [Gerar o AppImage](#gerar-o-appimage)
+- [Gerar os pacotes (AppImage, .deb e .rpm)](#gerar-os-pacotes-appimage-deb-e-rpm)
 - [Histórico de versões](#histórico-de-versões)
 - [Créditos](#créditos)
 
@@ -53,7 +53,7 @@ protocolos mais usados no dia a dia de suporte técnico numa interface única, c
 | **VNC** | Cliente próprio, em Python puro (RFB 3.3/3.7/3.8) | Desenhado direto na aba |
 | **SSH** | OpenSSH do sistema | Num `xterm` embutido na aba (ou no terminal da sessão) |
 
-O app é distribuído como **AppImage** (um único arquivo, sem instalação) e se adapta à distribuição: procura os
+O app é distribuído como **AppImage** (um único arquivo, sem instalação) e como pacote **.deb** e **.rpm**, e se adapta à distribuição: procura os
 FreeRDP instalados, usa o mais novo e ajusta a linha de comando às opções que aquela versão aceita
 (FreeRDP 2 do Linux Mint/Ubuntu/Debian e FreeRDP 3). Quando falta alguma dependência, a página **Diagnóstico**
 mostra o que falta e instala pelo gerenciador de pacotes da distro.
@@ -175,7 +175,7 @@ Este computador à esquerda, o servidor à direita, a fila de transferências e 
 
 ## Requisitos
 
-**Para usar o AppImage**
+**Para usar o AppImage ou os pacotes .deb/.rpm**
 
 | Componente | Para quê | Obrigatório |
 |------------|----------|:-----------:|
@@ -198,15 +198,29 @@ Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Void, Alpine, Solus e Gentoo.
 
 ## Como executar
 
-**AppImage**
+**AppImage** (qualquer distro, sem instalar)
 
 ```bash
-chmod +x RemoteScope-2.8.7-x86_64.AppImage
+chmod +x RemoteScope-2.8.8-x86_64.AppImage
 ```
 
 ```bash
-./RemoteScope-2.8.7-x86_64.AppImage
+./RemoteScope-2.8.8-x86_64.AppImage
 ```
+
+**.deb** (Debian, Ubuntu, Linux Mint, Pop!_OS…): instala o RemoteScope no menu e, se faltarem, sugere o FreeRDP, o OpenSSH e o xterm.
+
+```bash
+sudo apt install ./remotescope_2.8.8_amd64.deb
+```
+
+**.rpm** (Fedora, openSUSE, RHEL e derivados):
+
+```bash
+sudo dnf install ./remotescope-2.8.8-1.x86_64.rpm
+```
+
+Os pacotes instalam o programa em `/opt/remotescope` e o comando `remotescope`. Para atualizar, instale o pacote da versão nova do mesmo jeito (a atualização automática com um clique é só do AppImage). Requisito dos três formatos: glibc 2.38 ou mais nova (Ubuntu 24.04, Linux Mint 22, Debian 13, Fedora 39 ou mais novos).
 
 **Código-fonte**
 
@@ -297,7 +311,7 @@ páginas, sessões e diálogos em PySide6).
 ```
 RemoteScope/
 ├── run.py                     # ponto de entrada
-├── build.sh                   # gera o AppImage
+├── build.sh                   # gera o AppImage, o .deb e o .rpm
 ├── requirements.txt
 ├── remotescope/
 │   ├── app.py                 # nome, versão e autor
@@ -354,19 +368,28 @@ cliente VNC (com servidores falsos, incluindo senha errada e TLS obrigatório), 
 
 ---
 
-## Gerar o AppImage
+## Gerar os pacotes (AppImage, .deb e .rpm)
 
-```bash
-./build.sh
-```
+O `build.sh` compila o programa uma vez (PyInstaller, enxugado por `tools/prune.py`) e gera o formato pedido:
 
-Gera `RemoteScope-<versão>-x86_64.AppImage`. O script usa PyInstaller, enxuga o pacote (`tools/prune.py`)
-e empacota com o `appimagetool` ou, na falta dele, com `mksquashfs` + runtime do AppImage.
-Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appimagetool` **ou** `squashfs-tools`.
+| Comando | Gera | Precisa de |
+|---|---|---|
+| `./build.sh` ou `./build.sh appimage` | `RemoteScope-<versão>-x86_64.AppImage` | `appimagetool` **ou** `squashfs-tools` |
+| `./build.sh deb` | `remotescope_<versão>_amd64.deb` | `dpkg-deb` (já vem no Debian/Ubuntu) |
+| `./build.sh rpm` | `remotescope-<versão>-1.x86_64.rpm` | `rpmbuild` (`rpm-build` no Fedora, `rpm` no Debian/Ubuntu) |
+| `./build.sh all` | os três | tudo acima |
+
+Dá para pedir mais de um de uma vez, por exemplo `./build.sh deb rpm`. Em todos os casos: `python3` e `pip` (PySide6-Essentials, PyInstaller e paramiko são instalados sozinhos se faltarem). O responsável que aparece nos pacotes pode ser trocado com a variável `MAINTAINER` (`MAINTAINER="Nome <email>" ./build.sh deb`).
 
 ---
 
 ## Histórico de versões
+
+### 2.8.8
+- **Pacotes .deb e .rpm:** além do AppImage, o RemoteScope agora sai como `.deb` (Debian, Ubuntu, Linux Mint…) e `.rpm` (Fedora, openSUSE…), que instalam o programa no menu e sugerem o FreeRDP, o OpenSSH e o xterm. Instalado por pacote, o app avisa as versões novas e indica o pacote para baixar (a troca automática fica para o AppImage). O `build.sh` ganhou as opções `appimage`, `deb`, `rpm` e `all`.
+- **Desligar o Linux com uma sessão conectada:** o sinal de desligamento ainda fazia o app perguntar "Desconectar e sair?" quando havia sessão conectada, o que segurava o desligamento. Agora o app sai sem perguntar e, se algo travar o encerramento, força a saída em no máximo 6 s, levando junto o FreeRDP e as demais sessões.
+- **Senha do RDP só depois de ver que o computador está online:** antes, o app pedia a senha e só então descobria que o computador estava desligado ou fora da rede. Agora ele confere primeiro se o computador responde (pelo túnel SSH, quando há um) e só pede a senha se responder. Desligado, a aba já mostra "não respondeu", sem pedir nada. Com Wake-on-LAN, a senha é pedida depois que o computador liga.
+- **Filtro nos Arquivos (SFTP):** **Ctrl+F**, ou a lupa de cada lado, abre um campo que mostra só os arquivos e pastas da pasta aberta cujo nome contém o texto digitado (sem diferenciar maiúsculas). Aceita curingas: `*.conf`, `foto-??.jpg`. O rodapé mostra quantos itens combinam; **Esc** fecha o filtro e **↓** ou **Enter** vão para a lista. Ao trocar de pasta, o filtro é limpo.
 
 ### 2.8.7
 - **Status da sessão ficava laranja com conexão boa:** uma única medição perdida já marcava a conexão como instável (laranja) por cerca de 24 s, mesmo com ping de poucos milissegundos. Agora uma perda isolada é ignorada; o aviso só aparece com perdas repetidas, ping alto ou picos de atraso frequentes. A sessão em foco também passou a ser medida a cada 2 s (antes, 4 s), então o número atualiza mais rápido.
@@ -374,8 +397,6 @@ Requisitos: `python3`, `pip` (PySide6-Essentials, PyInstaller, paramiko) e `appi
 - **Arquivos (SFTP): pastas vazias ao enviar:** ao enviar uma pasta, as subpastas vazias não iam para o servidor, e com **Mover** elas eram apagadas deste computador sem terem sido enviadas. Agora vão junto.
 - **Busca na rede não interfere em outras conexões:** a busca pelos nomes dos computadores mudava, por alguns instantes, o tempo-limite de rede do app inteiro, o que podia derrubar uma conexão SSH aberta naquele momento. Agora a busca espera os nomes por no máximo 3 s e não mexe em mais nada.
 - **Conexão aberta pela aba "Na rede":** depois de usada, ela vai para os recentes e passa a ter o status verificado (antes ficava sem o ping na barra da sessão). Excluir um item da aba Na rede também atualiza o número da aba.
-- **Senha do RDP só depois de ver que o computador está online:** antes, o app pedia a senha e só então descobria que o computador estava desligado ou fora da rede. Agora ele confere primeiro se o computador responde (pelo túnel SSH, quando há um) e só pede a senha se responder. Desligado, a aba já mostra "não respondeu", sem pedir nada. Com Wake-on-LAN, a senha é pedida depois que o computador liga.
-- **Filtro nos Arquivos (SFTP):** **Ctrl+F**, ou a lupa de cada lado, abre um campo que mostra só os arquivos e pastas da pasta aberta cujo nome contém o texto digitado (sem diferenciar maiúsculas). Aceita curingas: `*.conf`, `foto-??.jpg`. O rodapé mostra quantos itens combinam; **Esc** fecha o filtro e **↓** ou **Enter** vão para a lista. Ao trocar de pasta, o filtro é limpo.
 
 ### 2.8.6
 - **Teclado depois de ajustar a resolução no Linux Mint (Cinnamon) e no GNOME:** com esses gerenciadores de janelas, o Qt cria uma janela auxiliar invisível dentro da aba da sessão. Depois de redimensionar, maximizar ou trocar a resolução (quando a sessão reconecta), o app confundia essa janela com a do FreeRDP e mandava o teclado para ela: a sessão parava de digitar. Agora o app só considera janelas de outro programa ao procurar a da sessão.

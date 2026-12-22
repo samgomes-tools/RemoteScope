@@ -854,3 +854,21 @@ def test_sftp_upload_keeps_empty_folders(tmp_path):
     w.op_put(1, str(tmp_path / "pasta"), "/home/u", move=True)
     assert "/home/u/pasta/vazia" in w.sftp.dirs and "/home/u/pasta/sub/a.txt" in w.sftp.files
     assert not (tmp_path / "pasta").exists()
+
+
+def test_package_install_disables_self_update():
+    """Instalado por .deb/.rpm: o app avisa a versão nova, mas não troca arquivos sozinho."""
+    from remotescope.core import update
+    assert update.installed_package({"REMOTESCOPE_PACKAGE": "deb"}) == "deb"
+    assert update.installed_package({"REMOTESCOPE_PACKAGE": "xyz"}) == ""
+    import os
+    old = os.environ.get("REMOTESCOPE_PACKAGE")
+    os.environ["REMOTESCOPE_PACKAGE"] = "rpm"
+    try:
+        msg = update.self_update_problem({"download": "x"}, "/tmp/RemoteScope.AppImage")
+    finally:
+        if old is None:
+            os.environ.pop("REMOTESCOPE_PACKAGE")
+        else:
+            os.environ["REMOTESCOPE_PACKAGE"] = old
+    assert ".rpm" in msg

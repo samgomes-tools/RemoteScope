@@ -487,3 +487,44 @@ def test_rdp_password_asked_only_when_online(tmp_path, monkeypatch):
     pc.monitor.stop()
     pc.close_all()
     w.close()
+
+
+def test_sigterm_quits_without_asking_with_connected_session(tmp_path, monkeypatch):
+    """SIGTERM (desligar o Linux) com sessão conectada: sai sem a pergunta "Desconectar e sair?"."""
+    import os
+    import signal
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    app = _app()
+    from PySide6.QtCore import QTimer
+    from remotescope import main as rs_main
+    from remotescope.ui import window as wmod
+    from remotescope.ui.window import MainWindow
+    asked = []
+    monkeypatch.setattr(wmod, "ask", lambda *a, **k: asked.append(1) or False)
+    w = MainWindow(startup_checks=False)
+    w._spawn_restart = lambda *a: None
+
+    class S:
+        state, proto, proc = "connected", "RDP", None
+    w.p_conn.sessions.append(S())
+    w.show()
+    old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        app._exit_watchdog = True  # sem a saída forçada em 6 s (encerraria o pytest)
+        rs_main._quit_on_signals(app, w)
+        QTimer.singleShot(200, lambda: os.kill(os.getpid(), signal.SIGTERM))
+        guard = QTimer()
+        guard.setSingleShot(True)
+        guard.timeout.connect(lambda: app.exit(7))
+        guard.start(5000)
+        ret = app.exec()
+        guard.stop()
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h)
+        signal.set_wakeup_fd(-1)
+        app._exit_watchdog = None
+    assert ret == 0 and not asked and w.ending_session
+    w.p_conn.sessions.clear()
+    w.p_conn.monitor.stop()
+    w.close()

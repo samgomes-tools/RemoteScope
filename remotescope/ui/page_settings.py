@@ -559,7 +559,9 @@ class SettingsPage(QWidget):
         rows += [("Tema", f"{'escuro' if theme.DARK else 'claro'}, seguindo o sistema · ícones {theme.ICONS}"),
                  ("Kernel", platform.release()),
                  ("Python / Qt", f"{platform.python_version()} / Qt {qVersion()} (PySide {pyside_ver})"),
-                 ("Executando", os.environ.get("APPIMAGE") or os.environ.get("AppImage") or "código-fonte")]
+                 ("Executando", os.environ.get("APPIMAGE") or os.environ.get("AppImage") or
+                  (f"pacote .{os.environ['REMOTESCOPE_PACKAGE']} (/opt/remotescope)"
+                   if os.environ.get("REMOTESCOPE_PACKAGE") in ("deb", "rpm") else "código-fonte"))]
         self.about_kv.setText("<table cellspacing='0' cellpadding='3'>" + "".join(
             f"<tr><td align='right' style='color:{theme.MUTED}; padding-right:12px'>{html.escape(k)}</td>"
             f"<td>{html.escape(str(v))}</td></tr>" for k, v in rows) + "</table>")

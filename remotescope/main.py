@@ -43,9 +43,11 @@ def _selftest(argv):
     return 0
 
 
-def _quit_on_signals(app):
+def _quit_on_signals(app, window=None):
     """Desligar/sair da sessão do Linux manda SIGTERM (ou SIGHUP): fecha o app direito, encerrando as sessões.
-    Sem isso o processo morria na hora e o FreeRDP ficava rodando sozinho, segurando o desligamento."""
+    Sem isso o processo morria na hora e o FreeRDP ficava rodando sozinho, segurando o desligamento.
+    Sai com exit() e marca o fim da sessão: o quit() do Qt 6 passa pelo fechamento da janela, que com sessões
+    conectadas perguntava "Desconectar e sair?" e segurava o desligamento esperando a resposta."""
     import signal
     import socket
     from PySide6.QtCore import QSocketNotifier
@@ -56,8 +58,23 @@ def _quit_on_signals(app):
         signal.set_wakeup_fd(w.fileno())  # acorda o laço do Qt quando chega um sinal
     except (ValueError, OSError):
         return
+    def on_signal(*_):
+        if window is not None:
+            window.ending_session = True
+        app.exit(0)
+        if not getattr(app, "_exit_watchdog", None):
+            # rede de segurança: se algo travar o encerramento, sai assim mesmo em 6 s (as sessões fecham junto,
+            # pelo pdeathsig) para nunca segurar o desligamento do Linux
+            import threading
+            import time
+
+            def watchdog():
+                time.sleep(6)
+                os._exit(0)
+            app._exit_watchdog = threading.Thread(target=watchdog, name="saida", daemon=True)
+            app._exit_watchdog.start()
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(sig, lambda *_: app.quit())
+        signal.signal(sig, on_signal)
 
     def drain(*_):
         try:
@@ -102,7 +119,7 @@ def main(argv=None):
     app.setWindowIcon(app_icon())
     w = MainWindow()
     w.show()
-    _quit_on_signals(app)
+    _quit_on_signals(app, w)
     # saindo da sessão do Linux (ou desligando): fecha sem perguntar "Desconectar e sair?", que segurava o
     # encerramento enquanto esperava uma resposta
     app.commitDataRequest.connect(lambda *_: setattr(w, "ending_session", True))

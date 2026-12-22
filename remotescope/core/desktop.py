@@ -28,6 +28,8 @@ def _data_home():
 
 def launcher():
     """Comando que abre este RemoteScope: o AppImage em uso ou o Python com o módulo."""
+    if os.environ.get("REMOTESCOPE_PACKAGE") in ("deb", "rpm") and shutil.which("remotescope"):
+        return "remotescope"  # instalado por pacote: o comando do sistema continua valendo depois de atualizar
     appimage = os.environ.get("APPIMAGE", "")
     if appimage and os.path.isfile(appimage):
         return shlex.quote(appimage)
